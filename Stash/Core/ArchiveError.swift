@@ -19,8 +19,16 @@ enum ArchiveError: LocalizedError, Equatable {
     case wrongPassword
     /// The requested output format is not supported for writing.
     case unsupportedFormat(String)
+    /// A password was supplied for a format libarchive cannot encrypt.
+    ///
+    /// Distinct from `unsupportedFormat` because the archive itself is writable —
+    /// it is only the encryption that cannot be honoured, and silently dropping it
+    /// would hand the user a plaintext archive they believe is protected.
+    case encryptionUnsupported(String)
     /// An entry path would escape the destination directory (zip-slip).
     case unsafeEntryPath(String)
+    /// An operation was asked to work on a selection that resolved to nothing.
+    case emptySelection
     /// The user cancelled a long-running operation.
     case cancelled
 
@@ -32,7 +40,10 @@ enum ArchiveError: LocalizedError, Equatable {
         case .passwordRequired:        return "Bu arşiv şifreli. Parola gerekiyor."
         case .wrongPassword:           return "Parola yanlış."
         case .unsupportedFormat(let f): return "\(f) biçimi yazma için desteklenmiyor."
+        case .encryptionUnsupported(let f):
+            return "\(f) biçimi şifreli yazmayı desteklemiyor. Şifreli arşiv için ZIP (AES-256) kullanın."
         case .unsafeEntryPath(let p):  return "Güvensiz dosya yolu engellendi: \(p)"
+        case .emptySelection:          return "Seçili öğe bulunamadı, işlem yapılmadı."
         case .cancelled:               return "İşlem iptal edildi."
         }
     }

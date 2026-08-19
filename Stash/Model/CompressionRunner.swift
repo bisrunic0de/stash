@@ -2,6 +2,11 @@ import Foundation
 import Observation
 
 /// Runs one compression job and publishes its progress.
+///
+/// The archive is built into a temporary file beside the destination and moved
+/// into place only once it is complete. Writing straight to the destination used
+/// to mean a cancelled or failed job deleted whatever was already at that path —
+/// including a file the job never created.
 @MainActor
 @Observable
 final class CompressionRunner {
@@ -22,6 +27,10 @@ final class CompressionRunner {
                                             isIndeterminate: true)
         defer { activity = nil; cancellation = nil }
 
+        let partial = request.destination
+            .deletingLastPathComponent()
+            .appendingPathComponent(".stash-\(UUID().uuidString).tmp")
+
         let (stream, continuation) = AsyncStream<ArchiveProgress>.makeStream(
             bufferingPolicy: .bufferingNewest(1)
         )
@@ -29,7 +38,7 @@ final class CompressionRunner {
         let task = Task.detached(priority: .userInitiated) {
             defer { continuation.finish() }
             try ArchiveWriter.create(sources: request.sources,
-                                     destination: request.destination,
+                                     destination: partial,
                                      format: request.format,
                                      level: request.level,
                                      password: request.password,
@@ -45,13 +54,28 @@ final class CompressionRunner {
 
         do {
             try await task.value
+            try install(partial, at: request.destination)
             finishedURL = request.destination
         } catch ArchiveError.cancelled {
-            // The half-written archive is useless; don't leave it behind.
-            try? FileManager.default.removeItem(at: request.destination)
+            // Only the half-written temporary goes; whatever sits at the
+            // destination was never ours to touch.
+            try? FileManager.default.removeItem(at: partial)
         } catch {
-            try? FileManager.default.removeItem(at: request.destination)
+            try? FileManager.default.removeItem(at: partial)
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Moves the finished archive onto the destination the user chose.
+    ///
+    /// The sheet has already asked about an existing file by this point, so a
+    /// replacement here is one the user agreed to.
+    private func install(_ partial: URL, at destination: URL) throws {
+        let manager = FileManager.default
+        if manager.fileExists(atPath: destination.path) {
+            _ = try manager.replaceItemAt(destination, withItemAt: partial)
+        } else {
+            try manager.moveItem(at: partial, to: destination)
         }
     }
 

@@ -33,4 +33,37 @@ extension URL {
         guard realpath(path, &buffer) != nil else { return standardizedFileURL }
         return URL(fileURLWithPath: String(cString: buffer))
     }
+
+    /// The same location, or the first free `name 2.ext`, `name 3.ext`… beside it.
+    ///
+    /// Finder's own "keep both" naming. Used wherever writing would otherwise
+    /// destroy a file that is already there.
+    var nonConflictingURL: URL {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: path) else { return self }
+
+        let directory = deletingLastPathComponent()
+        let name = lastPathComponent
+        // Split on the *first* dot after the stem so `arşiv.tar.gz` becomes
+        // `arşiv 2.tar.gz` rather than `arşiv.tar 2.gz`.
+        let stem: String
+        let suffix: String
+        if let dot = name.dropFirst().firstIndex(of: ".") {
+            stem = String(name[name.startIndex..<dot])
+            suffix = String(name[dot...])
+        } else {
+            stem = name
+            suffix = ""
+        }
+
+        var counter = 2
+        while true {
+            let candidate = directory.appendingPathComponent("\(stem) \(counter)\(suffix)")
+            if !manager.fileExists(atPath: candidate.path) { return candidate }
+            counter += 1
+            // A directory with thousands of collisions is a bug elsewhere; give up
+            // rather than spin, and let the caller's write fail loudly.
+            if counter > 9999 { return candidate }
+        }
+    }
 }

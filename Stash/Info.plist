@@ -24,6 +24,12 @@
 	<string>Stash</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+
+	<!-- Two entries rather than one, because the two groups deserve different
+	     ranks. macOS cannot open RAR, 7z, Zstandard or CAB at all, so Stash claims
+	     those outright. ZIP, tar and gzip already have a system handler; taking
+	     them over on install would be rude, so they stay Alternate and remain a
+	     right-click "Open With" away. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -31,19 +37,154 @@
 			<string>Arşiv</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
+			<key>CFBundleTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.rarlab.rar-archive</string>
+				<string>org.7-zip.7-zip-archive</string>
+				<string>com.facebook.zstandard-archive</string>
+				<string>com.microsoft.cab</string>
+				<string>public.archive.lha</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Arşiv</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleTypeIconFile</key>
+			<string>ArchiveDocument</string>
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.zip-archive</string>
-				<string>org.7-zip.7-zip-archive</string>
-				<string>com.rarlab.rar-archive</string>
 				<string>public.tar-archive</string>
 				<string>org.gnu.gnu-zip-archive</string>
 				<string>org.gnu.gnu-zip-tar-archive</string>
 				<string>public.bzip2-archive</string>
+				<string>public.tar-bzip2-archive</string>
 				<string>org.tukaani.xz-archive</string>
+				<string>public.cpio-archive</string>
+				<string>public.iso-image</string>
+				<string>com.apple.xar-archive</string>
+				<string>com.debian.deb-archive</string>
+				<string>com.redhat.rpm-archive</string>
 			</array>
+		</dict>
+	</array>
+
+	<!-- Imported, not exported: Stash did not invent these formats, it only reads
+	     them. Without these declarations the identifiers above bind to nothing on a
+	     Mac where no other app declares them — which is every Mac for RAR and 7z —
+	     so Finder showed a blank document icon and double-click went nowhere. -->
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.rarlab.rar-archive</string>
+			<key>UTTypeDescription</key>
+			<string>RAR arşivi</string>
+			<key>UTTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>rar</string>
+					<string>rar5</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>org.7-zip.7-zip-archive</string>
+			<key>UTTypeDescription</key>
+			<string>7-Zip arşivi</string>
+			<key>UTTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>7z</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.facebook.zstandard-archive</string>
+			<key>UTTypeDescription</key>
+			<string>Zstandard arşivi</string>
+			<key>UTTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>zst</string>
+					<string>tzst</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.microsoft.cab</string>
+			<key>UTTypeDescription</key>
+			<string>CAB arşivi</string>
+			<key>UTTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cab</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>public.archive.lha</string>
+			<key>UTTypeDescription</key>
+			<string>LHA arşivi</string>
+			<key>UTTypeIconFile</key>
+			<string>ArchiveDocument</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.archive</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>lha</string>
+					<string>lzh</string>
+				</array>
+			</dict>
 		</dict>
 	</array>
 </dict>

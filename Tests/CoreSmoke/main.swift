@@ -1,5 +1,5 @@
 //
-//  Round-trip tests for Kese's libarchive wrapper.
+//  Round-trip tests for Stash's libarchive wrapper.
 //
 //  Deliberately not an XCTest bundle: Core/ has no UI dependency, so the whole
 //  suite compiles into one binary that runs in a second and can be pointed at a
@@ -183,6 +183,64 @@ if fm.fileExists(atPath: evil.path) {
     } catch {
         print("  ok   dışarı kaçış engellendi (\(error))")
     }
+}
+
+print("\n[11] Çakışma: aynı klasöre ikinci kez çıkarma")
+let twice = out.appendingPathComponent("ikikez")
+try ArchiveReader.extract(url: zip, to: twice)
+let daily = twice.appendingPathComponent("kaynak/günlük.txt")
+try "elle değiştirildi".write(to: daily, atomically: true, encoding: .utf8)
+
+// Regression: safeDestination standardised the target, and `standardizedFileURL`
+// drops the /private prefix as soon as the path exists. Under TMPDIR that turned
+// every second pass into "unsafe path" — a security guard rejecting a legitimate
+// extraction. The first extraction here always passed; only this one caught it.
+checks += 1
+do {
+    try ArchiveReader.extract(url: zip, to: twice)     // varsayılan: ikisini de tut
+    print("  ok   ikinci çıkarma reddedilmedi")
+} catch {
+    print("  FAIL ikinci çıkarma reddedildi — \(error)"); failures += 1
+}
+check("çakışmada var olan dosya korundu",
+      (try? String(contentsOf: daily, encoding: .utf8)) == "elle değiştirildi")
+check("çakışan kopya 'günlük 2.txt' olarak yazıldı",
+      fm.fileExists(atPath: twice.appendingPathComponent("kaynak/günlük 2.txt").path))
+
+try ArchiveReader.extract(url: zip, to: twice, onConflict: { _ in .skip })
+check("atla seçildiğinde dosya değişmedi",
+      (try? String(contentsOf: daily, encoding: .utf8)) == "elle değiştirildi")
+
+try ArchiveReader.extract(url: zip, to: twice, onConflict: { _ in .overwrite })
+check("üzerine yaz seçildiğinde arşivdeki içerik geldi",
+      (try? String(contentsOf: daily, encoding: .utf8)) == "merhaba dünya")
+
+print("\n[12] Şifreleyemeyen biçime parola verilmesi")
+let noEncrypt7z = root.appendingPathComponent("olmaz.7z")
+expectThrows("7z parolayı sessizce yutmuyor", ArchiveError.encryptionUnsupported("7z")) {
+    try ArchiveWriter.create(sources: [source], destination: noEncrypt7z,
+                             format: .sevenZip, password: "parola123")
+}
+expectThrows("TAR.GZ parolayı sessizce yutmuyor", ArchiveError.encryptionUnsupported("TAR.GZ")) {
+    try ArchiveWriter.create(sources: [source], destination: root.appendingPathComponent("olmaz.tar.gz"),
+                             format: .tarGz, password: "parola123")
+}
+check("reddedilen çağrı yarım dosya bırakmadı", !fm.fileExists(atPath: noEncrypt7z.path))
+
+print("\n[13] Şifreli arşivi düzenlemek şifreyi düşürmüyor")
+let editSecure = root.appendingPathComponent("duzenli-gizli.zip")
+try ArchiveWriter.create(sources: [source], destination: editSecure, format: .zip, password: "parola123")
+try ArchiveWriter.add(sources: [extra], to: editSecure, password: "parola123")
+let secureAfter = try ArchiveReader.list(url: editSecure, password: "parola123")
+check("düzenleme sonrası hâlâ şifreli", secureAfter.isEncrypted)
+check("düzenleme sonrası dosya eklendi", secureAfter.fileCount == 4)
+expectThrows("düzenlenmiş arşiv parolasız açılamıyor", ArchiveError.passwordRequired) {
+    try ArchiveReader.extract(url: editSecure, to: out.appendingPathComponent("gizli-sonrasi"))
+}
+
+print("\n[14] Boş seçim sessizce başarılı sayılmıyor")
+expectThrows("boş seçimle çıkarma reddedildi", ArchiveError.emptySelection) {
+    try ArchiveReader.extract(url: zip, paths: [], to: out.appendingPathComponent("bosecim"))
 }
 
 print("\n\(checks - failures)/\(checks) test geçti")

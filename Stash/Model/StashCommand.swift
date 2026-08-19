@@ -67,10 +67,13 @@ struct StashCommand: Codable, Equatable {
 
 /// File extensions Stash treats as archives it can open.
 enum ArchiveDetection {
+    /// Only what libarchive can actually open. `dmg` and `msi` were in this list
+    /// and are not readable formats, so claiming them meant "Open with Stash"
+    /// appeared on files the app could only fail on.
     static let readableExtensions: Set<String> = [
         "zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz", "xz", "txz",
         "lz", "lzma", "zst", "tzst", "lz4", "cab", "iso", "cpio", "ar", "lha", "lzh",
-        "war", "jar", "xar", "pkg", "deb", "rpm", "msi", "dmg"
+        "war", "jar", "xar", "pkg", "deb", "rpm"
     ]
 
     static func isArchive(_ url: URL) -> Bool {

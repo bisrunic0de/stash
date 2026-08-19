@@ -6,49 +6,51 @@ import SwiftUI
 /// SwiftUI's `WindowGroup` cannot express "one window per archive, opened from an
 /// AppKit `application(_:open:)` callback" without a lot of indirection, so the
 /// windows are plain `NSWindow`s hosting SwiftUI views.
+///
+/// Windows are addressed by an id rather than by the `NSWindow` itself. A view's
+/// "close me" callback used to capture the window variable directly, and since the
+/// window owns the hosting controller that owns the view that owns the callback,
+/// nothing was ever released — every archive opened stayed in memory with its
+/// whole entry tree. An id is a value, so the cycle never forms.
 @MainActor
 final class WindowManager {
     static let shared = WindowManager()
 
-    private var windows: [NSWindow] = []
-    private var documentWindows: [URL: NSWindow] = [:]
-    private var welcomeWindow: NSWindow?
+    private var windows: [UUID: NSWindow] = [:]
+    private var observers: [UUID: NSObjectProtocol] = [:]
+    private var documentWindows: [URL: UUID] = [:]
+    private var welcomeWindow: UUID?
 
     // MARK: - Welcome
 
     func showWelcome() {
-        if let welcomeWindow {
-            welcomeWindow.makeKeyAndOrderFront(nil)
+        if let welcomeWindow, let window = windows[welcomeWindow] {
+            window.makeKeyAndOrderFront(nil)
             return
         }
-        let view = WelcomeView(
-            onOpenArchive: { urls in urls.forEach { WindowManager.shared.openArchive(at: $0) } },
-            onCompress: { urls in WindowManager.shared.startCompression(sources: urls) }
-        )
-        let window = makeWindow(title: "Stash", content: view, resizable: true)
-        window.center()
-        welcomeWindow = window
-        present(window)
+        welcomeWindow = present(title: "Stash", resizable: true) { _ in
+            WelcomeView(
+                onOpenArchive: { urls in urls.forEach { WindowManager.shared.openArchive(at: $0) } },
+                onCompress: { urls in WindowManager.shared.startCompression(sources: urls) }
+            )
+        }
     }
 
     // MARK: - Archive browser
 
     func openArchive(at url: URL) {
-        if let existing = documentWindows[url] {
-            existing.makeKeyAndOrderFront(nil)
+        if let id = documentWindows[url], let window = windows[id] {
+            window.makeKeyAndOrderFront(nil)
             return
         }
 
         let document = ArchiveDocument(url: url)
-        var window: NSWindow!
-        let view = ArchiveBrowserView(document: document) { [weak self] in
-            self?.close(window)
+        let id = present(title: url.lastPathComponent,
+                         resizable: true,
+                         size: NSSize(width: 860, height: 520)) { [weak self] id in
+            ArchiveBrowserView(document: document) { self?.close(id) }
         }
-        window = makeWindow(title: url.lastPathComponent, content: view, resizable: true)
-        window.setContentSize(NSSize(width: 860, height: 520))
-        window.center()
-        documentWindows[url] = window
-        present(window)
+        documentWindows[url] = id
 
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
     }
@@ -58,42 +60,72 @@ final class WindowManager {
     func startCompression(sources: [URL], encrypted: Bool = false) {
         guard !sources.isEmpty else { return }
 
-        var window: NSWindow!
-        let view = CompressWindow(sources: sources, startEncrypted: encrypted) { [weak self] in
-            self?.close(window)
+        _ = present(title: "Arşiv oluştur", resizable: false) { [weak self] id in
+            CompressWindow(sources: sources, startEncrypted: encrypted) { self?.close(id) }
         }
-        window = makeWindow(title: "Arşiv oluştur", content: view, resizable: false)
-        window.center()
-        present(window)
     }
 
-    /// Extracts without any UI beyond a progress window — the Finder "extract here" action.
+    /// Extracts beside the archive — the Finder "extract here" action.
+    ///
+    /// Runs behind a progress window so the work is visible and can be cancelled,
+    /// and asks before touching any file that is already there.
     func extractInPlace(archives: [URL]) {
         for archive in archives {
             let destination = archive
                 .deletingLastPathComponent()
-                .appendingPathComponent(archive.deletingPathExtension().lastPathComponent)
+                .appendingPathComponent(Self.folderName(for: archive))
+                .nonConflictingURL
 
             let document = ArchiveDocument(url: archive)
+            let resolver = ConflictResolver(archiveName: archive.lastPathComponent)
+
+            let id = present(title: archive.lastPathComponent, resizable: false) { _ in
+                ExtractProgressView(document: document) { document.cancelActivity() }
+            }
+
             Task {
                 do {
-                    try await document.extract(to: destination, onlySelection: false)
+                    try await document.extract(to: destination,
+                                               onlySelection: false,
+                                               onConflict: resolver.resolve)
+                    close(id)
                     NSWorkspace.shared.activateFileViewerSelecting([destination])
+                } catch ArchiveError.cancelled {
+                    close(id)
                 } catch ArchiveError.passwordRequired, ArchiveError.wrongPassword {
                     // Encrypted archives need the browser window to ask for a password.
+                    close(id)
                     openArchive(at: archive)
-                } catch ArchiveError.cancelled {
-                    return
                 } catch {
+                    close(id)
                     presentError(error, context: archive.lastPathComponent)
                 }
             }
         }
     }
 
+    /// The folder an archive should unpack into: `photos.tar.gz` gives `photos`,
+    /// not `photos.tar`.
+    private static func folderName(for archive: URL) -> String {
+        let name = archive.lastPathComponent
+        let lowercased = name.lowercased()
+        for suffix in [".tar.gz", ".tar.xz", ".tar.bz2", ".tar.zst", ".tar.lz4"]
+        where lowercased.hasSuffix(suffix) {
+            return String(name.dropLast(suffix.count))
+        }
+        return archive.deletingPathExtension().lastPathComponent
+    }
+
     // MARK: - Plumbing
 
-    private func makeWindow(title: String, content: some View, resizable: Bool) -> NSWindow {
+    /// Builds, registers and shows a window, handing its id to the view it hosts.
+    @discardableResult
+    private func present<Content: View>(title: String,
+                                        resizable: Bool,
+                                        size: NSSize? = nil,
+                                        content: (UUID) -> Content) -> UUID {
+        let id = UUID()
+
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
         if resizable { style.insert(.resizable) }
 
@@ -102,32 +134,37 @@ final class WindowManager {
                               backing: .buffered,
                               defer: false)
         window.title = title
-        window.contentViewController = NSHostingController(rootView: content)
+        window.contentViewController = NSHostingController(rootView: content(id))
         window.isReleasedWhenClosed = false
         window.titlebarSeparatorStyle = .automatic
-        return window
-    }
+        if let size { window.setContentSize(size) }
+        window.center()
 
-    private func present(_ window: NSWindow) {
-        windows.append(window)
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
-                                               object: window,
-                                               queue: .main) { [weak self] notification in
-            guard let closed = notification.object as? NSWindow else { return }
-            MainActor.assumeIsolated { self?.forget(closed) }
+        windows[id] = window
+        observers[id] = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: window,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { WindowManager.shared.forget(id) }
         }
+
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        return id
     }
 
-    private func close(_ window: NSWindow?) {
-        window?.close()
+    private func close(_ id: UUID) {
+        windows[id]?.close()
     }
 
-    private func forget(_ window: NSWindow) {
-        windows.removeAll { $0 === window }
-        documentWindows = documentWindows.filter { $0.value !== window }
-        if welcomeWindow === window { welcomeWindow = nil }
+    private func forget(_ id: UUID) {
+        if let observer = observers.removeValue(forKey: id) {
+            NotificationCenter.default.removeObserver(observer)
+        }
+        windows.removeValue(forKey: id)
+        documentWindows = documentWindows.filter { $0.value != id }
+        if welcomeWindow == id { welcomeWindow = nil }
     }
 
     private func presentError(_ error: Error, context: String) {

@@ -22,6 +22,15 @@ final class ArchiveDocument {
     private(set) var listing: ArchiveListing?
     private(set) var root: ArchiveNode?
 
+    /// Every node in the tree, by id.
+    ///
+    /// The table's selection is a set of ids that may name a node anywhere in the
+    /// archive — searching lists matches from every folder at once. Resolving them
+    /// against the current folder's children only, as this once did, made the
+    /// selection evaluate to nothing the moment a search was active, and extract
+    /// and delete then did nothing at all without reporting anything.
+    private var nodesByID: [ArchiveNode.ID: ArchiveNode] = [:]
+
     /// The folder currently shown in the table.
     var currentDirectory: ArchiveNode?
     var selection: Set<ArchiveNode.ID> = []
@@ -63,7 +72,7 @@ final class ArchiveDocument {
     }
 
     var selectedNodes: [ArchiveNode] {
-        visibleChildren.filter { selection.contains($0.id) }
+        selection.compactMap { nodesByID[$0] }
     }
 
     // MARK: - Loading
@@ -81,6 +90,7 @@ final class ArchiveDocument {
             let tree = ArchiveNode.tree(from: listing.entries)
             self.listing = listing
             self.root = tree
+            self.nodesByID = ArchiveDocument.index(of: tree)
             self.currentDirectory = tree
             self.selection = []
             self.state = .ready
@@ -91,6 +101,17 @@ final class ArchiveDocument {
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+
+    /// Flattens the tree into an id lookup, root included.
+    private static func index(of root: ArchiveNode) -> [ArchiveNode.ID: ArchiveNode] {
+        var table: [ArchiveNode.ID: ArchiveNode] = [:]
+        var stack = [root]
+        while let node = stack.popLast() {
+            table[node.id] = node
+            stack.append(contentsOf: node.children)
+        }
+        return table
     }
 
     func submit(password: String) async {
@@ -129,9 +150,17 @@ final class ArchiveDocument {
     // MARK: - Operations
 
     /// Extracts the selection, or everything when nothing is selected.
-    func extract(to destination: URL, onlySelection: Bool) async throws {
+    ///
+    /// - Parameter onConflict: asked about every file that already exists at the
+    ///   destination. Without it the reader keeps both copies rather than
+    ///   overwriting, so a caller that forgets cannot destroy anything.
+    func extract(to destination: URL,
+                 onlySelection: Bool,
+                 onConflict: ((URL) -> ConflictResolution)? = nil) async throws {
+        // Folder paths are enough: the reader treats a selected folder as its whole
+        // subtree, which also covers folders that are empty in the archive.
         let paths: Set<String>? = onlySelection && !selection.isEmpty
-            ? Set(selectedNodes.flatMap(\.descendantPaths))
+            ? Set(selectedNodes.map(\.path))
             : nil
 
         try await run(title: "Çıkarılıyor") { [url, password] cancellation, report in
@@ -139,6 +168,7 @@ final class ArchiveDocument {
                                       paths: paths,
                                       to: destination,
                                       password: password,
+                                      onConflict: onConflict,
                                       cancellation: cancellation,
                                       progress: report)
         }
@@ -168,7 +198,7 @@ final class ArchiveDocument {
 
     func removeSelection() async throws {
         let paths = Set(selectedNodes.map(\.path))
-        guard !paths.isEmpty else { return }
+        guard !paths.isEmpty else { throw ArchiveError.emptySelection }
 
         try await run(title: "Siliniyor") { [url, password] cancellation, report in
             try ArchiveWriter.remove(paths: paths,

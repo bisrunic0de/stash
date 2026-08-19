@@ -277,7 +277,15 @@ struct ArchiveBrowserView: View {
         panel.directoryURL = document.url.deletingLastPathComponent()
 
         guard panel.runModal() == .OK, let destination = panel.url else { return }
-        perform { try await document.extract(to: destination, onlySelection: onlySelection) }
+
+        // One resolver per extraction, so "apply to all" is remembered across the
+        // whole run — and across a password retry, which re-runs the same work.
+        let resolver = ConflictResolver(archiveName: document.title)
+        perform {
+            try await document.extract(to: destination,
+                                       onlySelection: onlySelection,
+                                       onConflict: resolver.resolve)
+        }
     }
 
     private func addFiles() {

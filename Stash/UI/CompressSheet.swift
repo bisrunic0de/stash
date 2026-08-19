@@ -148,13 +148,38 @@ struct CompressSheet: View {
 
     private func compress() {
         let directory = sources.first?.deletingLastPathComponent() ?? FileManager.default.homeDirectoryForCurrentUser
-        let destination = directory.appendingPathComponent("\(archiveName).\(format.fileExtension)")
+        var destination = directory.appendingPathComponent("\(Self.sanitized(archiveName)).\(format.fileExtension)")
+
+        // Writing over whatever happens to carry this name is the user's call, not
+        // ours — and it used to be made for them, silently.
+        if FileManager.default.fileExists(atPath: destination.path) {
+            switch ConflictResolver.askAboutExistingArchive(at: destination) {
+            case .replace:  break
+            case .keepBoth: destination = destination.nonConflictingURL
+            case .cancel:   return
+            }
+        }
 
         onCompress(CompressionRequest(sources: sources,
                                       destination: destination,
                                       format: format,
                                       level: level,
                                       password: usePassword ? password : nil))
+    }
+}
+
+extension CompressSheet {
+    /// Keeps a typed archive name from turning into a path.
+    ///
+    /// A name containing `/` would otherwise aim the archive at another folder, or
+    /// fail outright; a leading dot would hide it from Finder.
+    static func sanitized(_ name: String) -> String {
+        let cleaned = name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .drop(while: { $0 == "." })
+        return cleaned.isEmpty ? "Arşiv" : String(cleaned)
     }
 }
 

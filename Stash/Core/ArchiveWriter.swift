@@ -117,6 +117,20 @@ enum ArchiveWriter {
             throw ArchiveError.unsupportedFormat(archiveURL.pathExtension.uppercased())
         }
 
+        // Rebuilding writes a brand-new archive, so an encrypted source whose format
+        // we cannot encrypt would come back out in the clear. Editing an encrypted
+        // 7z is the case that matters: Stash reads it happily, and without this
+        // check adding one file would quietly unlock the whole archive.
+        let existing = try ArchiveReader.list(url: archiveURL, password: password)
+        if existing.isEncrypted {
+            guard format.supportsEncryption else {
+                throw ArchiveError.encryptionUnsupported(format.displayName)
+            }
+            guard let password, !password.isEmpty else {
+                throw ArchiveError.passwordRequired
+            }
+        }
+
         let temporaryURL = archiveURL
             .deletingLastPathComponent()
             .appendingPathComponent(".stash-\(UUID().uuidString).tmp")
@@ -192,6 +206,13 @@ enum ArchiveWriter {
                                        level: CompressionLevel,
                                        password: String?) throws -> OpaquePointer {
         _ = ArchiveEnvironment.prepare
+
+        // libarchive's 7-Zip and tar writers have no encryption at all. They do not
+        // complain about a passphrase, they simply ignore it — which hands back an
+        // archive the caller believes is protected and is not. Refuse instead.
+        if let password, !password.isEmpty, !format.supportsEncryption {
+            throw ArchiveError.encryptionUnsupported(format.displayName)
+        }
 
         guard let handle = archive_write_new() else {
             throw ArchiveError.writeFailed("libarchive başlatılamadı")

@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		07FB58E3E9E234245A19784E /* CompressionRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDCBB0262F066F9742F871F /* CompressionRunner.swift */; };
+		0BE411C84B06AE0755D06754 /* ExtractProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A23E00B0F4B8F0CD62ABA8 /* ExtractProgressView.swift */; };
 		25773777460560694BA7488A /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A92FBD25105E60915D1D0677 /* WelcomeView.swift */; };
 		2696510C405CCDFDCF9D5F0A /* PasswordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1806AD87BAE921F40A47035 /* PasswordSheet.swift */; };
 		2FEF20CD52F50F2C775505AB /* WindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16C42CCE4A465BDF982128C /* WindowManager.swift */; };
 		30C982F13F761A0D33524DDE /* ArchiveFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8B0CB16A0384E2ED1C5E38D /* ArchiveFormat.swift */; };
 		32C7090AE6DC6D3FE75C50E1 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 279C49FB2B9D58D60FB8E05F /* Formatting.swift */; };
 		34B89D1991D6C3D8CE233C1E /* StashFinder.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BDDBD659C405B76E4F6C5494 /* StashFinder.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		3D1E8F3B3F01BAB539E495FF /* ConflictResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F94FE114770B11683CBF54 /* ConflictResolver.swift */; };
 		48B4CFFDA02550D4A0BB3BCC /* FinderSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D6A4CB5055D46646FA9817 /* FinderSync.swift */; };
 		4ABC5F74D2C361C0431B2911 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FE48DBAB68E9E944D7AA11A7 /* Assets.xcassets */; };
 		4BD9A64EAD05BC556882AFC4 /* ArchiveReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CF7272CCA72570296A57E7 /* ArchiveReader.swift */; };
@@ -23,6 +25,7 @@
 		6BB8BA38581003CF333B58EC /* ArchiveNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB856D60B6641CA320593A2 /* ArchiveNode.swift */; };
 		6CC2176071AE5DF1381B0E52 /* ArchiveWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE02060A8525BD23C5D2A16A /* ArchiveWriter.swift */; };
 		79450838CB333255B6895414 /* ProgressOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0985D8E014855ADE6793E99 /* ProgressOverlay.swift */; };
+		8436506B35EE6D6EF648AADE /* ArchiveDocument.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3BF5506D97F536BCA96979F2 /* ArchiveDocument.icns */; };
 		87245D2FBE21473B51AC80E2 /* ArchiveBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B747110142F02F8CECC20F41 /* ArchiveBrowserView.swift */; };
 		9137C88B3F71C4B1555DE975 /* StashCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05ABE47742D3A0531A06FB54 /* StashCommand.swift */; };
 		95558F742252956C064E6452 /* ArchiveEntryInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F08299F676D14EC722081C5 /* ArchiveEntryInfo.swift */; };
@@ -65,9 +68,11 @@
 		279C49FB2B9D58D60FB8E05F /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
 		2BB856D60B6641CA320593A2 /* ArchiveNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveNode.swift; sourceTree = "<group>"; };
 		2E3CE208F19FA609C52AA976 /* PasswordField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordField.swift; sourceTree = "<group>"; };
+		3BF5506D97F536BCA96979F2 /* ArchiveDocument.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = ArchiveDocument.icns; sourceTree = "<group>"; };
 		604786A08C7691E08956F888 /* CompressSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressSheet.swift; sourceTree = "<group>"; };
 		803BA7C5DF799512CD9CB68C /* ArchiveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveError.swift; sourceTree = "<group>"; };
 		864CE2748BAFE1FDA51405B8 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		87F94FE114770B11683CBF54 /* ConflictResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConflictResolver.swift; sourceTree = "<group>"; };
 		8DFB23188817CFB1C3D37CA6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		8F08299F676D14EC722081C5 /* ArchiveEntryInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveEntryInfo.swift; sourceTree = "<group>"; };
 		978A75242BCF42832829D832 /* Stash-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Stash-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -80,6 +85,7 @@
 		B8D6A4CB5055D46646FA9817 /* FinderSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderSync.swift; sourceTree = "<group>"; };
 		BDDBD659C405B76E4F6C5494 /* StashFinder.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StashFinder.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0985D8E014855ADE6793E99 /* ProgressOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressOverlay.swift; sourceTree = "<group>"; };
+		C4A23E00B0F4B8F0CD62ABA8 /* ExtractProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtractProgressView.swift; sourceTree = "<group>"; };
 		D73EDEA5BFA057FC7A76FA5F /* ArchiveDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveDocument.swift; sourceTree = "<group>"; };
 		E752A93AFA6C05DA19A2C265 /* CompressWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressWindow.swift; sourceTree = "<group>"; };
 		E7CF7272CCA72570296A57E7 /* ArchiveReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveReader.swift; sourceTree = "<group>"; };
@@ -137,6 +143,8 @@
 				A415A402D01F36B3571C317D /* ArchiveDrag.swift */,
 				604786A08C7691E08956F888 /* CompressSheet.swift */,
 				E752A93AFA6C05DA19A2C265 /* CompressWindow.swift */,
+				87F94FE114770B11683CBF54 /* ConflictResolver.swift */,
+				C4A23E00B0F4B8F0CD62ABA8 /* ExtractProgressView.swift */,
 				2E3CE208F19FA609C52AA976 /* PasswordField.swift */,
 				B1806AD87BAE921F40A47035 /* PasswordSheet.swift */,
 				C0985D8E014855ADE6793E99 /* ProgressOverlay.swift */,
@@ -156,6 +164,14 @@
 			path = Model;
 			sourceTree = "<group>";
 		};
+		BCE4E3444314B4D533E55DAE /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				3BF5506D97F536BCA96979F2 /* ArchiveDocument.icns */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		C4C0CBBA2BDF41FDCA7DE4C5 /* Stash */ = {
 			isa = PBXGroup;
 			children = (
@@ -166,6 +182,7 @@
 				A16C42CCE4A465BDF982128C /* WindowManager.swift */,
 				330C23784C1FABF7A0FA3D1C /* Core */,
 				609DEB17A5D3D8C832F2269E /* Model */,
+				BCE4E3444314B4D533E55DAE /* Resources */,
 				3C4EB70F6AB3FE404C8E6FEE /* UI */,
 			);
 			path = Stash;
@@ -255,6 +272,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8436506B35EE6D6EF648AADE /* ArchiveDocument.icns in Resources */,
 				4ABC5F74D2C361C0431B2911 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -289,6 +307,8 @@
 				53FF1B34E41BD4A668F60C54 /* CompressSheet.swift in Sources */,
 				EFAC5AA55706E1CA3EE4623B /* CompressWindow.swift in Sources */,
 				07FB58E3E9E234245A19784E /* CompressionRunner.swift in Sources */,
+				3D1E8F3B3F01BAB539E495FF /* ConflictResolver.swift in Sources */,
+				0BE411C84B06AE0755D06754 /* ExtractProgressView.swift in Sources */,
 				32C7090AE6DC6D3FE75C50E1 /* Formatting.swift in Sources */,
 				67399254189501C8174C71F8 /* PasswordField.swift in Sources */,
 				2696510C405CCDFDCF9D5F0A /* PasswordSheet.swift in Sources */,

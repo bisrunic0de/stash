@@ -38,15 +38,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Double-clicking an archive, or "Open With → Stash".
+    ///
+    /// A mixed selection gets both treatments, each on the files it belongs to.
+    /// The loop this replaces opened the archives *and* then fed everything —
+    /// archives included — into a new compression, so one double-click started two
+    /// unrelated jobs.
     func application(_ application: NSApplication, open urls: [URL]) {
         launchHandledFiles = true
-        for url in urls {
-            if ArchiveDetection.isArchive(url) {
-                WindowManager.shared.openArchive(at: url)
-            } else {
-                WindowManager.shared.startCompression(sources: urls)
-                return
-            }
+
+        let archives = urls.filter(ArchiveDetection.isArchive)
+        let others = urls.filter { !ArchiveDetection.isArchive($0) }
+
+        archives.forEach { WindowManager.shared.openArchive(at: $0) }
+        if !others.isEmpty {
+            WindowManager.shared.startCompression(sources: others)
         }
     }
 

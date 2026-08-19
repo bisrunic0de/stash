@@ -22,6 +22,21 @@ struct ArchiveProgress {
     }
 }
 
+/// What to do about an entry whose target file already exists on disk.
+///
+/// Extraction used to overwrite unconditionally, which silently destroyed files
+/// the archive happened to share a name with. The decision now belongs to the
+/// caller, and the default — when no handler is supplied — is the one that can
+/// never lose data.
+enum ConflictResolution: Sendable {
+    /// Replace the file that is already there.
+    case overwrite
+    /// Leave the existing file alone and skip this entry.
+    case skip
+    /// Write alongside it as `name 2.ext`.
+    case keepBoth
+}
+
 /// A cancellation token shared between the UI and a background operation.
 final class ArchiveCancellation: @unchecked Sendable {
     private let lock = NSLock()
@@ -90,13 +105,21 @@ enum ArchiveReader {
     ///
     /// - Parameter paths: entry paths to extract, or `nil` for the whole archive.
     ///   Directory prefixes are honoured, so passing `docs` extracts `docs/**`.
+    /// - Parameter onConflict: consulted for every entry whose target already
+    ///   exists. Omitting it means `.keepBoth`: nothing on disk is ever replaced
+    ///   unless a caller explicitly asks for it.
     @discardableResult
     static func extract(url: URL,
                         paths: Set<String>? = nil,
                         to destination: URL,
                         password: String? = nil,
+                        onConflict: ((URL) -> ConflictResolution)? = nil,
                         cancellation: ArchiveCancellation? = nil,
                         progress: ((ArchiveProgress) -> Void)? = nil) throws -> Int {
+
+        // An empty set is not "extract nothing", it is a caller that lost track of
+        // its selection. Reporting success for it hides the mistake from the user.
+        if let paths, paths.isEmpty { throw ArchiveError.emptySelection }
 
         let totalBytes = (try? list(url: url, password: password))
             .map { listing -> Int64 in
@@ -148,7 +171,23 @@ enum ArchiveReader {
             let info = makeEntryInfo(entry)
             if let paths, !matches(path: info.path, selection: paths) { continue }
 
-            let target = try safeDestination(for: info.path, under: destinationRoot)
+            var target = try safeDestination(for: info.path, under: destinationRoot)
+
+            // Directories are merged, not replaced — an existing folder of the same
+            // name is where the archive's own files are meant to land.
+            if !info.isDirectory, FileManager.default.fileExists(atPath: target.path) {
+                switch onConflict?(target) ?? .keepBoth {
+                case .overwrite:
+                    break
+                case .skip:
+                    // libarchive skips the unread data when the next header is read,
+                    // so leaving the loop early keeps the stream in step.
+                    continue
+                case .keepBoth:
+                    target = target.nonConflictingURL
+                }
+            }
+
             target.path.withCString { archive_entry_set_pathname(entry, $0) }
 
             progress?(ArchiveProgress(currentPath: info.path,
@@ -318,13 +357,17 @@ enum ArchiveReader {
         }
 
         let target = components.reduce(root) { $0.appendingPathComponent($1) }
-        let resolved = target.standardizedFileURL
 
-        // Belt and braces: even after filtering `..`, confirm the result is inside.
-        guard resolved.path == root.path || resolved.path.hasPrefix(root.path + "/") else {
+        // Deliberately *not* `standardizedFileURL`: it rewrites `/private/tmp/x`
+        // to `/tmp/x` whenever that path already exists, so a canonical root and a
+        // standardised child stop sharing a prefix and this guard rejects a
+        // perfectly ordinary extraction — re-extracting into the same folder under
+        // /tmp, /var or /etc. The components above are already free of `..` and
+        // empty segments, so plain concatenation cannot escape the root.
+        guard target.path == root.path || target.path.hasPrefix(root.path + "/") else {
             throw ArchiveError.unsafeEntryPath(entryPath)
         }
-        return resolved
+        return target
     }
 
     private static func filterNames(_ handle: OpaquePointer) -> [String] {
