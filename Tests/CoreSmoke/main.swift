@@ -1,0 +1,189 @@
+//
+//  Round-trip tests for Kese's libarchive wrapper.
+//
+//  Deliberately not an XCTest bundle: Core/ has no UI dependency, so the whole
+//  suite compiles into one binary that runs in a second and can be pointed at a
+//  throwaway directory. `scripts/run-tests.sh` builds and runs it.
+//
+//  Run with a stripped PATH — several checks exist to catch libarchive silently
+//  shelling out to a Homebrew binary instead of using its compiled-in codecs.
+//
+
+import Foundation
+
+setvbuf(stdout, nil, _IONBF, 0)
+
+// Minimal harness that exercises Core/ without any UI.
+var failures = 0
+var checks = 0
+
+func check(_ label: String, _ condition: @autoclosure () -> Bool) {
+    checks += 1
+    if condition() { print("  ok   \(label)") }
+    else { print("  FAIL \(label)"); failures += 1 }
+}
+
+func expectThrows<E: Error & Equatable>(_ label: String, _ expected: E, _ body: () throws -> Void) {
+    checks += 1
+    do {
+        try body()
+        print("  FAIL \(label) — hata bekleniyordu, olmadı")
+        failures += 1
+    } catch let error as E where error == expected {
+        print("  ok   \(label)")
+    } catch {
+        print("  FAIL \(label) — beklenen \(expected), gelen \(error)")
+        failures += 1
+    }
+}
+
+let fm = FileManager.default
+let root = URL(fileURLWithPath: CommandLine.arguments[1])
+let source = root.appendingPathComponent("kaynak")
+let out = root.appendingPathComponent("cikti")
+try? fm.removeItem(at: source); try? fm.removeItem(at: out)
+try fm.createDirectory(at: source.appendingPathComponent("alt/derin"), withIntermediateDirectories: true)
+try fm.createDirectory(at: out, withIntermediateDirectories: true)
+
+// Turkish filenames and a large-ish file to make compression measurable.
+try "merhaba dünya".write(to: source.appendingPathComponent("günlük.txt"), atomically: true, encoding: .utf8)
+try String(repeating: "sıkıştırılabilir veri ", count: 5000)
+    .write(to: source.appendingPathComponent("alt/büyük.txt"), atomically: true, encoding: .utf8)
+try "derinlerde".write(to: source.appendingPathComponent("alt/derin/iğne.txt"), atomically: true, encoding: .utf8)
+
+print("\n[1] ZIP oluştur ve listele")
+let zip = root.appendingPathComponent("test.zip")
+try ArchiveWriter.create(sources: [source], destination: zip, format: .zip, level: .maximum)
+let zipList = try ArchiveReader.list(url: zip)
+check("dosya sayısı 3", zipList.fileCount == 3)
+check("biçim ZIP", zipList.formatName.contains("ZIP"))
+check("şifreli değil", !zipList.isEncrypted)
+check("türkçe ad korundu", zipList.entries.contains { $0.path.hasSuffix("günlük.txt") })
+check("iç içe yol korundu", zipList.entries.contains { $0.path.hasSuffix("alt/derin/iğne.txt") })
+// Regression: entry names were once built by subtracting character counts from
+// two URLs that disagreed about the /private prefix, producing "kaynak//kaynak/…".
+check("girdi adlarında çift eğik çizgi yok", zipList.entries.allSatisfy { !$0.path.contains("//") })
+check("her girdi kökten başlıyor", zipList.entries.allSatisfy { $0.path == "kaynak" || $0.path.hasPrefix("kaynak/") })
+check("girdi adları mutlak yol değil", zipList.entries.allSatisfy { !$0.path.hasPrefix("/") })
+let zipSize = try fm.attributesOfItem(atPath: zip.path)[.size] as! Int
+check("sıkıştırma işe yaradı", Int64(zipSize) < zipList.totalUncompressedSize / 2)
+
+print("\n[2] Ağaç yapısı")
+let tree = ArchiveNode.tree(from: zipList.entries)
+check("kökte tek klasör", tree.children.count == 1 && tree.children[0].name == "kaynak")
+check("klasör boyutu toplandı", tree.children[0].size == zipList.totalUncompressedSize)
+check("yaprak yolları", tree.descendantPaths.count == 3)
+
+print("\n[3] Tamamını çıkar ve içerik karşılaştır")
+let extracted = out.appendingPathComponent("tam")
+try ArchiveReader.extract(url: zip, to: extracted)
+let recovered = try String(contentsOf: extracted.appendingPathComponent("kaynak/günlük.txt"), encoding: .utf8)
+check("içerik birebir aynı", recovered == "merhaba dünya")
+check("derin dosya çıktı", fm.fileExists(atPath: extracted.appendingPathComponent("kaynak/alt/derin/iğne.txt").path))
+
+print("\n[4] Seçmeli çıkarma")
+let partial = out.appendingPathComponent("kismi")
+let count = try ArchiveReader.extract(url: zip, paths: ["kaynak/alt/derin"], to: partial)
+check("sadece seçilen çıktı", count == 2)  // klasör + dosya
+check("iğne var", fm.fileExists(atPath: partial.appendingPathComponent("kaynak/alt/derin/iğne.txt").path))
+check("günlük yok", !fm.fileExists(atPath: partial.appendingPathComponent("kaynak/günlük.txt").path))
+
+print("\n[5] AES-256 şifreli ZIP")
+let secure = root.appendingPathComponent("gizli.zip")
+try ArchiveWriter.create(sources: [source], destination: secure,
+                         format: .zip, level: .normal, password: "parola123")
+let secureList = try ArchiveReader.list(url: secure, password: "parola123")
+check("şifreli olarak işaretlendi", secureList.isEncrypted)
+check("parolayla listelenebiliyor", secureList.fileCount == 3)
+expectThrows("yanlış parola reddedildi", ArchiveError.wrongPassword) {
+    try ArchiveReader.extract(url: secure, to: out.appendingPathComponent("kotu"), password: "yanlış")
+}
+expectThrows("parolasız reddedildi", ArchiveError.passwordRequired) {
+    try ArchiveReader.extract(url: secure, to: out.appendingPathComponent("bos"))
+}
+let opened = out.appendingPathComponent("acildi")
+try ArchiveReader.extract(url: secure, to: opened, password: "parola123")
+check("doğru parolayla açıldı",
+      (try? String(contentsOf: opened.appendingPathComponent("kaynak/günlük.txt"), encoding: .utf8)) == "merhaba dünya")
+
+print("\n[6] 7z")
+let sevenZip = root.appendingPathComponent("test.7z")
+try ArchiveWriter.create(sources: [source], destination: sevenZip, format: .sevenZip, level: .maximum)
+let sevenList = try ArchiveReader.list(url: sevenZip)
+check("7z listelendi", sevenList.fileCount == 3)
+check("biçim 7-Zip", sevenList.formatName.lowercased().contains("7-zip"))
+let sevenSize = try fm.attributesOfItem(atPath: sevenZip.path)[.size] as! Int
+check("7z, zip'ten küçük", sevenSize < zipSize)
+
+print("\n[7] TAR.GZ, TAR.XZ, TAR.ZST")
+for format in [ArchiveFormat.tarGz, .tarXz, .tarZst] {
+    let url = root.appendingPathComponent("test.\(format.fileExtension)")
+    try ArchiveWriter.create(sources: [source], destination: url, format: format)
+    let listing = try ArchiveReader.list(url: url)
+    let onDisk = try fm.attributesOfItem(atPath: url.path)[.size] as! Int
+    check("\(format.displayName) okundu", listing.fileCount == 3)
+    check("\(format.displayName) filtresi tanındı", !listing.filterNames.isEmpty)
+    // The bug this catches: a missing compressor makes libarchive quietly emit a
+    // plain tar with the right extension.
+    check("\(format.displayName) gerçekten sıkıştırdı",
+          Int64(onDisk) < listing.totalUncompressedSize / 2)
+    let round = out.appendingPathComponent("tur-\(format.rawValue)")
+    try ArchiveReader.extract(url: url, to: round)
+    check("\(format.displayName) geri açıldı",
+          (try? String(contentsOf: round.appendingPathComponent("kaynak/günlük.txt"), encoding: .utf8)) == "merhaba dünya")
+}
+
+print("\n[8] Arşivi düzenle: ekle / sil")
+let editable = root.appendingPathComponent("duzenlenebilir.zip")
+try ArchiveWriter.create(sources: [source], destination: editable, format: .zip)
+let extra = root.appendingPathComponent("eklenen.txt")
+try "sonradan eklendi".write(to: extra, atomically: true, encoding: .utf8)
+try ArchiveWriter.add(sources: [extra], to: editable)
+let afterAdd = try ArchiveReader.list(url: editable)
+check("ekleme sonrası 4 dosya", afterAdd.fileCount == 4)
+try ArchiveWriter.remove(paths: ["kaynak/alt/derin/iğne.txt"], from: editable)
+let afterRemove = try ArchiveReader.list(url: editable)
+check("silme sonrası 3 dosya", afterRemove.fileCount == 3)
+check("silinen gerçekten yok", !afterRemove.entries.contains { $0.path.hasSuffix("iğne.txt") })
+check("diğerleri duruyor", afterRemove.entries.contains { $0.path.hasSuffix("eklenen.txt") })
+
+print("\n[9] Bütünlük sınama")
+try ArchiveReader.test(url: zip)
+check("sağlam arşiv geçti", true)
+let corrupted = root.appendingPathComponent("bozuk.zip")
+try fm.copyItem(at: zip, to: corrupted)
+let handle = try FileHandle(forUpdating: corrupted)
+try handle.seek(toOffset: 200)
+handle.write(Data(repeating: 0xFF, count: 400))
+try handle.close()
+checks += 1
+do {
+    try ArchiveReader.test(url: corrupted)
+    print("  FAIL bozuk arşiv fark edilmedi"); failures += 1
+} catch {
+    print("  ok   bozuk arşiv yakalandı")
+}
+
+print("\n[10] Path traversal (zip-slip) savunması")
+let evil = root.appendingPathComponent("kotucu.zip")
+check("kötücül arşiv hazır", fm.fileExists(atPath: evil.path))
+if fm.fileExists(atPath: evil.path) {
+    let target = out.appendingPathComponent("guvenli")
+    checks += 1
+    do {
+        try ArchiveReader.extract(url: evil, to: target)
+        // libarchive may skip the entry instead of failing; either is safe as
+        // long as nothing lands outside the destination.
+        let escaped = out.appendingPathComponent("KACTI.txt")
+        if fm.fileExists(atPath: escaped.path) {
+            print("  FAIL dosya hedef klasörün dışına çıktı"); failures += 1
+        } else {
+            print("  ok   dışarı kaçış engellendi")
+        }
+    } catch {
+        print("  ok   dışarı kaçış engellendi (\(error))")
+    }
+}
+
+print("\n\(checks - failures)/\(checks) test geçti")
+exit(failures == 0 ? 0 : 1)

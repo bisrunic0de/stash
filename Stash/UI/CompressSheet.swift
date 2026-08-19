@@ -1,0 +1,168 @@
+import SwiftUI
+
+/// Options for creating a new archive from a set of files.
+struct CompressSheet: View {
+    let sources: [URL]
+    /// Focus the password field immediately (the "encrypted" Finder action).
+    var startEncrypted: Bool = false
+    var onCompress: (CompressionRequest) -> Void
+    var onCancel: () -> Void
+
+    @State private var archiveName: String = ""
+    @State private var format: ArchiveFormat = .zip
+    @State private var level: CompressionLevel = .normal
+    @State private var usePassword = false
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var isRevealed = false
+
+    @FocusState private var focusedField: Field?
+
+    private enum Field { case password, confirmation }
+
+    /// A visible password needs no confirmation: the second field only ever
+    /// existed to catch a typo in something the user could not read back.
+    private var needsConfirmation: Bool { !isRevealed }
+
+    private var passwordsMatch: Bool { !needsConfirmation || password == confirmation }
+
+    private var canCompress: Bool {
+        guard !archiveName.isEmpty else { return false }
+        guard usePassword else { return true }
+        return !password.isEmpty && passwordsMatch
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header
+
+            Form {
+                TextField("Arşiv adı", text: $archiveName)
+
+                Picker("Biçim", selection: $format) {
+                    ForEach(ArchiveFormat.allCases) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+                .onChange(of: format) { _, newValue in
+                    if !newValue.supportsEncryption { usePassword = false }
+                }
+
+                Text(format.summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Picker("Sıkıştırma", selection: $level) {
+                    ForEach(CompressionLevel.allCases) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+
+                Section {
+                    Toggle("Parola ile şifrele (AES-256)", isOn: $usePassword)
+                        .disabled(!format.supportsEncryption)
+
+                    if !format.supportsEncryption {
+                        Text("\(format.displayName) yazarken şifreleme desteklemiyor. Şifreli arşiv için ZIP seçin.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if usePassword {
+                        PasswordField(title: "Parola",
+                                      text: $password,
+                                      isRevealed: $isRevealed,
+                                      focus: $focusedField,
+                                      field: .password)
+
+                        if needsConfirmation {
+                            SecureField("Parola (tekrar)", text: $confirmation)
+                                .textFieldStyle(.roundedBorder)
+                                .focused($focusedField, equals: .confirmation)
+                        }
+
+                        if needsConfirmation && !confirmation.isEmpty && !passwordsMatch {
+                            Label("Parolalar eşleşmiyor.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                        }
+                        Text("Parolayı kaybederseniz arşiv geri getirilemez. Stash parolayı hiçbir yere kaydetmez.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .formStyle(.grouped)
+
+            HStack {
+                Spacer()
+                Button("Vazgeç", role: .cancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Sıkıştır", action: compress)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canCompress)
+            }
+        }
+        .padding(20)
+        // A grouped Form has no intrinsic height of its own; without an explicit
+        // one the whole sheet collapses to a few rows tall.
+        .frame(width: 460, height: 560)
+        .onAppear(perform: configureDefaults)
+        .onChange(of: isRevealed) { _, revealed in
+            // Hiding again does not put the user back where they started: they
+            // have already read the password, so carry it into the confirmation
+            // rather than making them retype what they just verified.
+            if !revealed { confirmation = password }
+        }
+    }
+
+    private var header: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Arşiv oluştur").font(.headline)
+                Text(sources.count == 1
+                     ? sources[0].lastPathComponent
+                     : "\(sources.count) öğe")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "shippingbox.fill")
+                .font(.title)
+                .foregroundStyle(.tint)
+        }
+    }
+
+    private func configureDefaults() {
+        // A single item lends its own name; a mixed selection takes the folder's.
+        if sources.count == 1 {
+            archiveName = sources[0].deletingPathExtension().lastPathComponent
+        } else {
+            archiveName = sources.first?.deletingLastPathComponent().lastPathComponent ?? "Arşiv"
+        }
+        if startEncrypted {
+            usePassword = true
+            focusedField = .password
+        }
+    }
+
+    private func compress() {
+        let directory = sources.first?.deletingLastPathComponent() ?? FileManager.default.homeDirectoryForCurrentUser
+        let destination = directory.appendingPathComponent("\(archiveName).\(format.fileExtension)")
+
+        onCompress(CompressionRequest(sources: sources,
+                                      destination: destination,
+                                      format: format,
+                                      level: level,
+                                      password: usePassword ? password : nil))
+    }
+}
+
+/// Everything needed to run one compression job.
+struct CompressionRequest {
+    var sources: [URL]
+    var destination: URL
+    var format: ArchiveFormat
+    var level: CompressionLevel
+    var password: String?
+}

@@ -1,0 +1,654 @@
+<title>Stash Denetimi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+  :root {
+    --ground:   #EDF0F4;
+    --surface:  #FFFFFF;
+    --ink:      #0E1620;
+    --muted:    #5C6B7E;
+    --line:     #D3DAE3;
+    --line-soft:#E4E9EF;
+    --accent:   #1B4DDB;
+    --accent-w: #E7ECFB;
+    --crit:     #B42318;
+    --crit-w:   #FBE9E7;
+    --high:     #B54708;
+    --high-w:   #FCF0E3;
+    --ok:       #077D55;
+    --ok-w:     #E4F4EC;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:   #0B1017;
+      --surface:  #121A24;
+      --ink:      #E7EDF4;
+      --muted:    #93A3B6;
+      --line:     #24313F;
+      --line-soft:#1B2531;
+      --accent:   #83A4FF;
+      --accent-w: #17203A;
+      --crit:     #FF8A7A;
+      --crit-w:   #2C1714;
+      --high:     #F2B15C;
+      --high-w:   #2A1D0E;
+      --ok:       #52D8A0;
+      --ok-w:     #0E2620;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:   #0B1017;
+    --surface:  #121A24;
+    --ink:      #E7EDF4;
+    --muted:    #93A3B6;
+    --line:     #24313F;
+    --line-soft:#1B2531;
+    --accent:   #83A4FF;
+    --accent-w: #17203A;
+    --crit:     #FF8A7A;
+    --crit-w:   #2C1714;
+    --high:     #F2B15C;
+    --high-w:   #2A1D0E;
+    --ok:       #52D8A0;
+    --ok-w:     #0E2620;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.62;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+  }
+
+  /* ---------- başlık ---------- */
+
+  .masthead {
+    padding: 64px 0 28px;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(44px, 8vw, 76px);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .kicker {
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--muted);
+    margin: 16px 0 0;
+    max-width: 60ch;
+    text-wrap: balance;
+  }
+
+  .verdict {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .tag.good { color: var(--ok); background: var(--ok-w); border-color: transparent; }
+  .tag.warn { color: var(--high); background: var(--high-w); border-color: transparent; }
+  .tag.bad  { color: var(--crit); background: var(--crit-w); border-color: transparent; }
+
+  /* ---------- sayaçlar ---------- */
+
+  .counters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    margin: 0 0 8px;
+  }
+
+  .counter {
+    background: var(--surface);
+    padding: 18px 16px;
+  }
+
+  .counter .n {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1.1;
+  }
+
+  .counter .l {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 6px;
+  }
+
+  @media (max-width: 620px) {
+    .counters { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ---------- bölümler ---------- */
+
+  section { margin-top: 64px; }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 34px);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+
+  p { margin: 0 0 16px; max-width: 68ch; }
+  p:last-child { margin-bottom: 0; }
+
+  .lede { font-size: 19px; }
+
+  strong { font-weight: 600; }
+
+  code, .path {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--accent-w);
+    color: var(--ink);
+    padding: 1px 5px;
+    border-radius: 2px;
+    word-break: break-word;
+  }
+
+  /* ---------- defter (ledger) ---------- */
+
+  .ledger { border-top: 1px solid var(--ink); margin-top: 28px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    gap: 24px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row .gutter {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    padding-top: 4px;
+  }
+
+  .rank {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 26px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1;
+  }
+
+  .sev {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    font-weight: 600;
+  }
+  .sev.k { color: var(--crit); background: var(--crit-w); }
+  .sev.y { color: var(--high); background: var(--high-w); }
+  .sev.o { color: var(--muted); background: var(--line-soft); }
+
+  .row h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+
+  .row p { font-size: 16.5px; }
+
+  .meta {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.7;
+    word-break: break-word;
+  }
+  .meta b {
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1fr; gap: 10px; }
+    .row .gutter { display: flex; align-items: center; gap: 12px; padding-top: 0; }
+    .sev { margin-top: 0; }
+  }
+
+  /* ---------- kanıt bloğu ---------- */
+
+  .proof {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    margin: 14px 0 0;
+    overflow-x: auto;
+  }
+
+  .proof pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 0;
+    color: var(--ink);
+    white-space: pre;
+  }
+
+  .proof .cmt { color: var(--muted); }
+  .proof .bad { color: var(--crit); font-weight: 600; }
+
+  /* ---------- ikincil liste ---------- */
+
+  .minor {
+    border-top: 1px solid var(--line);
+    margin-top: 24px;
+  }
+
+  .minor-item {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+    align-items: baseline;
+  }
+
+  .minor-item span:first-child { font-size: 16px; }
+
+  .minor-item .where {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    word-break: break-word;
+  }
+
+  @media (max-width: 620px) {
+    .minor-item { grid-template-columns: 1fr; gap: 4px; }
+    .minor-item .where { text-align: left; }
+  }
+
+  /* ---------- yol haritası ---------- */
+
+  .steps { margin-top: 28px; display: flex; flex-direction: column; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+
+  .step { background: var(--surface); padding: 28px 26px; }
+
+  .step-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  .step-n {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 23px;
+    letter-spacing: -0.015em;
+    margin: 0;
+    flex: 1 1 240px;
+  }
+
+  .step .when {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .step ul { margin: 0; padding-left: 20px; }
+  .step li { margin-bottom: 7px; font-size: 16.5px; }
+  .step li::marker { color: var(--accent); }
+
+  .gate {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .gate b {
+    color: var(--ink);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- alt not ---------- */
+
+  .colophon {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 2px solid var(--ink);
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .colophon p { max-width: 72ch; }
+
+  a { color: var(--accent); }
+  a:focus-visible, :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Son denetim · 19 Ağustos 2026 · v0.1.0</p>
+    <h1>Stash Denetimi</h1>
+    <p class="kicker">Çekirdek sağlam, testler gerçekten koşuyor, ürün fikri net. Piyasaya çıkmaya engel olan şey eksik özellik değil — <em>sessizce yanlış davranan beş akış</em>.</p>
+    <div class="verdict">
+      <span class="tag good">Çekirdek: yayına hazır sayılır</span>
+      <span class="tag warn">Arayüz katmanı: düzeltme şart</span>
+      <span class="tag bad">2 veri kaybı riski</span>
+      <span class="tag">Sürüm kontrolü yok</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="counters">
+      <div class="counter"><span class="n">2.907</span><span class="l">satır Swift</span></div>
+      <div class="counter"><span class="n">24</span><span class="l">kaynak dosya</span></div>
+      <div class="counter"><span class="n">45/45</span><span class="l">test geçti</span></div>
+      <div class="counter"><span class="n">0</span><span class="l">git commit</span></div>
+    </div>
+    <p class="meta"><b>Doğrulama</b> — <code>./scripts/run-tests.sh</code> bu denetim sırasında koşturuldu ve 45/45 geçti. Aşağıdaki bulguların dördü ayrıca, <code>Core/</code>'a karşı yazılmış ayrı bir sonda programıyla gerçek arşivler üzerinde çalıştırılarak kanıtlandı.</p>
+  </section>
+
+  <section>
+    <h2>Projenin ana fikri</h2>
+    <p class="section-title">Mac'te WinRAR'ın yerini alacak tek şey: arşivi açmadan içinde yaşayabilmek</p>
+    <p class="lede">Keka ve macOS'un kendi Archive Utility'si arşivi bir <strong>kutu</strong> olarak görür: ya tamamını açarsın ya da hiç. Stash arşivi bir <strong>klasör</strong> olarak görüyor — çift tıkla, içinde gez, ara, tek dosyayı Masaüstü'ne sürükle, içine dosya ekle, içinden dosya sil. WinRAR'ın Windows'ta 25 yıldır kazandığı alışkanlık tam olarak bu.</p>
+    <p>Teknik karşılığı da doğru kurulmuş: <code>Core/</code> katmanı libarchive'ın üzerine oturan, SwiftUI'dan tamamen bağımsız, test edilebilir bir sarmalayıcı; libarchive statik derlenip uygulamanın içine gömülüyor, yani bitmiş uygulamanın Homebrew'a hiçbir bağımlılığı kalmıyor. Bu, "geliştirici makinemde çalışıyor" ile "kullanıcının Mac'inde çalışıyor" arasındaki farkı baştan çözen bir karar.</p>
+  </section>
+
+  <section>
+    <h2>En önemli 5 özellik</h2>
+    <p class="section-title">Ürünü ayakta tutan şeyler</p>
+    <p>Önem sırasına göre: en üsttekiler olmadan Stash "bir sıkıştırma aracı daha" olur.</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">01</span></div>
+        <div>
+          <h3>Arşivi açmadan gezme, arama, tek dosya çıkarma</h3>
+          <p>Düz girdi listesi bir klasör ağacına çevriliyor, klasör boyutları toplanıyor, Finder sıralaması taklit ediliyor. Ürünün varlık sebebi bu ve doğru çalışıyor: libarchive ileri doğru akar, ama seçili girdinin dışındaki verinin sıkıştırması açılmadan atlanıyor.</p>
+          <p class="meta"><b>Yer</b> Core/ArchiveNode.swift · Core/ArchiveReader.swift · UI/ArchiveBrowserView.swift</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">02</span></div>
+        <div>
+          <h3>Arşivden Finder'a tembel sürükle-bırak</h3>
+          <p>Satırı tut, Masaüstü'ne bırak. Çıkarma bırakma anına kadar ertelenmiş, üstelik yalnızca sürüklenen girdi (veya klasör alt ağacı) açılıyor. Keka'da karşılığı yok, WinRAR'da en çok kullanılan hareketlerden biri.</p>
+          <p class="meta"><b>Yer</b> UI/ArchiveDrag.swift</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">03</span></div>
+        <div>
+          <h3>Var olan arşive ekleme ve silme</h3>
+          <p>libarchive yerinde düzenleme yapamaz; Stash arşivi geçici bir dosyaya yeniden yazıp atomik olarak takas ediyor. İşlem yarıda kalırsa orijinal dosya bozulmadan yerinde kalıyor — bunu ayrıca sınadım, doğru davranıyor.</p>
+          <p class="meta"><b>Yer</b> Core/ArchiveWriter.swift → <code>rebuild</code></p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">04</span></div>
+        <div>
+          <h3>RAR5 dahil geniş okuma + AES-256 şifreli ZIP yazma</h3>
+          <p>RAR/RAR5, şifreli 7z ve RAR5 arşivlerini <em>açabiliyor</em>; yazarken ZIP AES-256 sunuyor. RAR üretememek bir eksiklik değil, sektörün tamamının durumu — bunun README'de dürüstçe açıklanmış olması ürün iletişimi açısından doğru bir tercih.</p>
+          <p class="meta"><b>Yer</b> Core/ArchiveFormat.swift · Core/ArchiveWriter.swift</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">05</span></div>
+        <div>
+          <h3>Finder sağ tık entegrasyonu ve kendine yeten paket</h3>
+          <p>Eklenti sandbox'lı ve hiç iş yapmıyor; seçimi ana uygulamaya iletiyor — uygulama açıksa bildirimle, kapalıysa başlatma argümanlarıyla. İkisinin birlikte kullanılması, "dinleyici yokken bildirim gönderme" yarışını baştan siliyor. Zarif ve doğru bir çözüm.</p>
+          <p class="meta"><b>Yer</b> StashFinder/FinderSync.swift · Model/StashCommand.swift · scripts/build-libarchive.sh</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>En hatalı 5 işlem</h2>
+    <p class="section-title">Ağırdan hafife: kullanıcının fark etmeden zarar gördüğü yerler</p>
+    <p>Ortak paydaları aynı: hiçbiri çökme üretmiyor. Hepsi <strong>sessizce yanlış sonuç</strong> veriyor — denetimde en tehlikeli sınıf budur, çünkü kullanıcı işin olduğunu sanır.</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">01</span><span class="sev k">Kritik</span></div>
+        <div>
+          <h3>Çıkarma ve sıkıştırma, var olan dosyaları sormadan yok ediyor</h3>
+          <p>Çıkarmada <code>ARCHIVE_EXTRACT_NO_OVERWRITE</code> ayarlanmamış: hedef klasörde aynı adlı bir dosya varsa üzerine yazılıyor, ne soruluyor ne yedekleniyor. Daha kötüsü sıkıştırma tarafında: hedef arşiv adı kontrol edilmeden yazılıyor, ve iş <em>başarısız olur ya da iptal edilirse</em> <code>CompressionRunner</code> o yoldaki dosyayı siliyor. Yani "Masaüstü.zip" adında zaten bir arşiviniz varsa, iptal ettiğiniz bir sıkıştırma onu silip gidiyor.</p>
+          <div class="proof"><pre><span class="cmt">// gerçek arşivle koşturuldu — hedefte "ONEMLI KULLANICI VERISI" duruyordu</span>
+• D) çıkarma sonrası dosya içeriği: "arsivdeki"
+     <span class="bad">→ sorulmadan üzerine yazıldı: true</span></pre></div>
+          <p class="meta"><b>Yer</b> Core/ArchiveReader.swift:118 · Model/CompressionRunner.swift:49-55 · UI/CompressSheet.swift:149<br><b>Çözüm</b> Çakışma diyaloğu (üzerine yaz / atla / ikisini de tut), sıkıştırmada var olan dosyayı asla silmemek, arşiv adında <code>/</code> temizliği.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">02</span><span class="sev k">Kritik</span></div>
+        <div>
+          <h3>7z'de parola sessizce yok sayılıyor — şifresiz arşiv üretiliyor</h3>
+          <p><code>ArchiveWriter</code> 7z yazarken <code>archive_write_set_passphrase</code>'i hiç çağırmıyor ve hata da vermiyor. Bugün arayüz 7z seçildiğinde parola kutusunu kapattığı için kullanıcı bunu doğrudan göremiyor — <strong>ama düzenleme yolu bu korumayı atlıyor</strong>: Stash şifreli bir 7z'yi açabiliyor, kullanıcı içine dosya eklediğinde <code>rebuild</code> arşivi yeniden yazıyor ve parola sessizce düşüyor. Şifreli sandığınız arşiv şifresiz hâle geliyor.</p>
+          <div class="proof"><pre><span class="cmt">// create(format: .sevenZip, password: "parola123")</span>
+• A) 7z parola verildi → isEncrypted = <span class="bad">false</span></pre></div>
+          <p class="meta"><b>Yer</b> Core/ArchiveWriter.swift:222-225 (parola hiç kullanılmıyor) · :127-130 (<code>rebuild</code> parolayı geçiriyor)<br><b>Çözüm</b> Yazıcı, şifreleyemeyeceği bir biçim için parola aldığında <code>unsupportedFormat</code> fırlatmalı; <code>rebuild</code> şifreli kaynaktan şifresiz hedefe yazmayı reddetmeli.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">03</span><span class="sev y">Yüksek</span></div>
+        <div>
+          <h3>Arama açıkken "Seçileni çıkar" ve "Sil" hiçbir şey yapmıyor</h3>
+          <p><code>selectedNodes</code> seçimi yalnızca <em>bulunulan klasörün çocukları</em> içinde arıyor. Arama sonuçları başka klasörlerden geldiği için seçim eşleşmiyor ve liste boş dönüyor. Sonuç: çıkarma "yalnızca seçileni çıkar" moduna girip <strong>sıfır dosya çıkarıyor, hata vermiyor, başarı gibi bitiyor</strong>. Silme de aynı şekilde sessizce geri dönüyor. Kullanıcı dosyayı çıkardığını sanıp klasörde bulamıyor.</p>
+          <div class="proof"><pre><span class="cmt">// arama sırasında oluşan durumun birebir karşılığı</span>
+• C) paths=[] ile çıkarma: hata yok, çıkan girdi sayısı = <span class="bad">0</span></pre></div>
+          <p class="meta"><b>Yer</b> Model/ArchiveDocument.swift:65-67 · :133-135<br><b>Çözüm</b> Belgede <code>id → ArchiveNode</code> haritası tutup seçimi ağacın tamamında çözmek; boş seçimle çıkarmayı hata saymak.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">04</span><span class="sev y">Yüksek</span></div>
+        <div>
+          <h3>Güvenlik kontrolü meşru çıkarmayı "güvensiz" diye reddediyor</h3>
+          <p>Zip-slip savunması hedefi <code>standardizedFileURL</code> ile normalleştiriyor. Bu çağrı, <strong>yol zaten varsa</strong> <code>/private</code> önekini kırpıyor: kök <code>/private/tmp/…</code> kalırken hedef <code>/tmp/…</code> oluyor, önek karşılaştırması patlıyor ve çıkarma <em>"Güvensiz dosya yolu engellendi"</em> hatasıyla duruyor. <code>/tmp</code>, <code>/var</code> (yani <code>TMPDIR</code> ve <code>/var/folders</code>) ve <code>/etc</code> altındaki her hedefi, özellikle de aynı klasöre <em>ikinci kez</em> çıkarmayı vuruyor. README'nin "çözüldü" dediği <code>/private</code> sınıfının aynısı, bu sefer güvenlik kontrolünün içinde.</p>
+          <div class="proof"><pre>canonical : /private/tmp/…/szout
+resolved  : <span class="bad">/tmp</span>/…/szout/src        <span class="cmt">← /private kırpıldı</span>
+prefix ok : <span class="bad">false</span>                    <span class="cmt">→ unsafeEntryPath("src")</span></pre></div>
+          <p class="meta"><b>Yer</b> Core/ArchiveReader.swift:311-328 (satır 321)<br><b>Çözüm</b> <code>standardizedFileURL</code>'ü tamamen bırakmak. Bileşenler zaten <code>..</code>'den arındırıldığı için yolu doğrudan birleştirip kanonik kökle karşılaştırmak yeter. Testlere "aynı klasöre iki kez çıkar" vakası eklenmeli — mevcut 45 test hep taze klasör kullandığı için bunu kaçırıyor.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">05</span><span class="sev o">Orta</span></div>
+        <div>
+          <h3>Finder ve "ile aç" akışları tutarsız</h3>
+          <p>Üç ayrı kusur aynı yolda birikiyor. <strong>(a)</strong> Karışık seçim açıldığında (<code>rapor.zip</code> + <code>foto.png</code>) <code>application(_:open:)</code> önce arşivi pencerede açıyor, sonra <em>arşiv dahil</em> her şeyi sıkıştırmaya sokuyor — tek tıkla iki farklı iş. <strong>(b)</strong> Finder'daki "Buraya çıkar" hiçbir ilerleme penceresi göstermiyor ve iptal edilemiyor; koddaki yorum ilerleme penceresi olduğunu söylüyor ama böyle bir pencere yok. 10 GB'lık bir arşivde uygulama donmuş görünüyor. <strong>(c)</strong> Arşiv sayılan uzantı listesi <code>dmg</code>, <code>msi</code>, <code>rpm</code> gibi libarchive'ın açamadığı türleri de sahipleniyor; "Stash ile aç" bu dosyalarda hataya düşüyor.</p>
+          <p class="meta"><b>Yer</b> AppDelegate.swift:41-51 · WindowManager.swift:71-92 · Model/StashCommand.swift:70-74<br><b>Çözüm</b> Karışık seçimde arşivleri ve diğerlerini ayırıp tek karar vermek; <code>extractInPlace</code>'e ilerleme + iptal penceresi bağlamak; uzantı listesini gerçekten okunabilen biçimlere daraltmak.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>İkincil bulgular</h2>
+    <p class="section-title">Tek başına yayını durdurmaz, birikince ürünü yorar</p>
+
+    <div class="minor">
+      <div class="minor-item"><span>Her arşiv penceresi bellekte kalıyor: kapanış closure'ı <code>window</code>'u yakalıyor, pencere de closure'ı — döngü kapanıyor. Açılan her arşivin tüm ağacı bellekte kalır.</span><span class="where">WindowManager.swift:44-47, 61-63</span></div>
+      <div class="minor-item"><span>Pencere kapanış gözlemcisi hiç kaldırılmıyor.</span><span class="where">WindowManager.swift:113-118</span></div>
+      <div class="minor-item"><span>Yanlış parola tespiti libarchive'ın <em>İngilizce hata metnini</em> arayarak yapılıyor; 7z'de mesaj "Damaged archive" olduğu için yanlış parola "bozuk arşiv" diye raporlanıyor.</span><span class="where">Core/ArchiveReader.swift:339-350</span></div>
+      <div class="minor-item"><span>Çıkarma, ilerleme yüzdesi için arşivi bir kez fazladan baştan sona okuyor — solid 7z/RAR'da işi ikiye katlıyor.</span><span class="where">Core/ArchiveReader.swift:101</span></div>
+      <div class="minor-item"><span>Sürükle-bırak için açılan geçici klasörler hiç temizlenmiyor.</span><span class="where">UI/ArchiveDrag.swift:35-48</span></div>
+      <div class="minor-item"><span>Düzenleme sonrası arşiv her zaman "normal" seviyede yeniden sıkıştırılıyor; "en iyi" ile üretilmiş arşiv sessizce büyüyor.</span><span class="where">Core/ArchiveWriter.swift:127-130</span></div>
+      <div class="minor-item"><span>Aynı görünüme iki ayrı <code>.sheet</code> bağlı (parola + ilerleme); SwiftUI'da bu düzen güvenilir değil, elle sınanmalı.</span><span class="where">UI/ArchiveBrowserView.swift:36-42</span></div>
+      <div class="minor-item"><span><code>.toolbar</code>, <code>.searchable</code> ve <code>.navigationTitle</code> düz bir <code>NSHostingController</code> içinde kullanılıyor — SwiftUI sahnesi ya da <code>NavigationStack</code> yok. Araç çubuğunun ve arama alanının gerçekten göründüğü elle doğrulanmalı.</span><span class="where">WindowManager.swift:96-109</span></div>
+      <div class="minor-item"><span>Belge türlerinde <code>rar</code>, <code>7z</code> için UTI beyanı yok, <code>zst</code>/<code>cab</code>/<code>iso</code> hiç yok; çift tıklama Stash'e yönlenmeyebilir.</span><span class="where">Stash/Info.plist</span></div>
+      <div class="minor-item"><span>Tüm arayüz metinleri koda gömülü; yerelleştirme altyapısı (String Catalog) yok. İngilizce sürüm bugün her dosyaya dokunmayı gerektirir.</span><span class="where">Stash/UI/*.swift</span></div>
+      <div class="minor-item"><span>Proje bir git deposu değil. Geri alma, sürüm etiketi, değişiklik geçmişi yok — piyasaya çıkacak bir üründe en pahalı eksik bu.</span><span class="where">proje kökü</span></div>
+      <div class="minor-item"><span>Eski isim kalıntıları: <code>.gitignore</code> hâlâ <code>Kese.xcodeproj/</code> yok sayıyor (üretilen <code>Stash.xcodeproj</code> depoya girer), test dosyasının başlığı "Kese".</span><span class="where">.gitignore · Tests/CoreSmoke/main.swift:2</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Yol haritası</h2>
+    <p class="section-title">Üç adım: önce dürüstlük, sonra ürün, sonra dağıtım</p>
+    <p>Sıra keyfi değil — her adım bir öncekinin çıktısına dayanıyor. İkinci adıma başlamadan birinci adımın kapısını geçmek gerekiyor, çünkü veri kaybeden bir uygulamayı yerelleştirmenin anlamı yok.</p>
+
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 1</span>
+          <h3>Hiçbir işlem sessizce yanlış sonuç vermesin</h3>
+          <span class="when">~1–2 hafta</span>
+        </div>
+        <ul>
+          <li><code>git init</code> + ilk commit. Bundan sonraki her düzeltme geri alınabilir olsun.</li>
+          <li>Yukarıdaki 5 hatanın tamamı: çakışma diyaloğu, 7z parola reddi, seçim modelinin ağaç genelinde çözülmesi, <code>safeDestination</code>'ın <code>standardizedFileURL</code>'den kurtarılması, Finder akışının tekilleştirilmesi.</li>
+          <li>Her düzeltme için smoke testine <em>önce başarısız olan</em> bir kontrol eklensin: aynı klasöre iki kez çıkarma, üzerine yazma reddi, şifreli 7z'yi düzenleme, boş seçimle çıkarma.</li>
+          <li>Bellek döngüsü ve gözlemci sızıntısı kapatılsın (aynı dosya, on satır).</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Smoke testi ~55 kontrole çıkmış ve tamamı geçiyor · elle sınanan hiçbir işlem "yaptım" deyip yapmıyor değil.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 2</span>
+          <h3>Türkçe/İngilizce, geri bildirim veren, tamamlanmış bir uygulama</h3>
+          <span class="when">~2–3 hafta</span>
+        </div>
+        <ul>
+          <li>String Catalog (<code>Localizable.xcstrings</code>) kurulumu, tüm metinlerin <code>String(localized:)</code>'e taşınması, İngilizce çeviri. Türkçe ana dil olarak kalsın.</li>
+          <li>Arayüzün gerçek pencerede doğrulanması: araç çubuğu, arama alanı, iki <code>.sheet</code>, alt başlık. Görünmüyorlarsa pencere <code>NavigationStack</code> ya da SwiftUI sahnesine taşınsın.</li>
+          <li>Her uzun işlemde ilerleme + iptal — Finder'ın "Buraya çıkar"ı dahil.</li>
+          <li>Eksik ürün davranışları: çoklu seçimi birlikte sürükleme, geçici klasör temizliği, doğru UTI/belge türü beyanları, parola hatasının metin eşleştirmeden bağımsız tespiti.</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Sistem dili İngilizce bir Mac'te tek bir Türkçe metin görünmüyor · 10 GB'lık bir arşivde hiçbir işlem geri bildirimsiz kalmıyor.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 3</span>
+          <h3>İmzalı, notarize, güncellenebilir dağıtım</h3>
+          <span class="when">~1–2 hafta (Apple hesabı gerekir)</span>
+        </div>
+        <ul>
+          <li>Apple Developer hesabı → Developer ID sertifikası → <code>codesign</code> → <code>notarytool</code> → <code>stapler</code>. Bu adım senin kimliğini gerektiriyor, birlikte yapılacak.</li>
+          <li>DMG paketi + güncelleme kanalı (Sparkle) + sürüm etiketleme; <code>MARKETING_VERSION</code> 1.0.0'a çekilsin.</li>
+          <li>GitHub Actions: her push'ta <code>make</code> + smoke testleri. Şu an testler yalnızca elle koşuyor.</li>
+          <li>Mağaza/site malzemeleri: gizlilik politikası, ekran görüntüleri, "RAR neden üretilemiyor" açıklaması ürün sayfasına taşınsın — README'deki dürüst dil satış metni olarak da iyi çalışıyor.</li>
+          <li>Karar anı: App Store mu, doğrudan dağıtım mı? App Store sandbox + security-scoped bookmark demek; doğrudan dağıtım bugünkü mimariyle daha hızlı çıkar.</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Temiz bir Mac'te indirilen DMG uyarısız açılıyor · Finder eklentisi kurulumdan sonra kendiliğinden görünüyor.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="colophon">
+    <p><strong>Denetim yöntemi.</strong> 24 kaynak dosyanın tamamı okundu. <code>scripts/run-tests.sh</code> koşturuldu (45/45 geçti). Bulgu 1, 2, 3 ve 4 için <code>Core/</code>'a karşı ayrı bir sonda programı derlenip gerçek arşivlerle çalıştırıldı; yukarıdaki çıktılar o koşumlardan alındı. Arayüz katmanı (araç çubuğu, sheet'ler) statik olarak incelendi — ekran görüntüsü izni olmadığı için görsel doğrulama Adım 2'ye bırakıldı, ilgili maddeler "elle sınanmalı" olarak işaretlendi.</p>
+  </div>
+
+</div>

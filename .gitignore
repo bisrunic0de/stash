@@ -1,0 +1,6 @@
+build/
+Vendor/libarchive/
+Vendor/.build/
+Kese.xcodeproj/
+.DS_Store
+xcuserdata/

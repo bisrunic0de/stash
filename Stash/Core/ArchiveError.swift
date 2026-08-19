@@ -1,0 +1,47 @@
+import Foundation
+
+/// Errors surfaced by the libarchive wrapper.
+///
+/// `libarchive` reports failures through an integer status plus a message on the
+/// handle; `ArchiveError.from(_:handle:)` turns that pair into something the UI
+/// can present, and separates the two cases that need distinct handling in the
+/// interface: a missing password and a wrong one.
+enum ArchiveError: LocalizedError, Equatable {
+    /// The archive could not be opened at all (missing file, unknown format).
+    case openFailed(String)
+    /// A read failed part-way through.
+    case readFailed(String)
+    /// A write failed part-way through.
+    case writeFailed(String)
+    /// The archive is encrypted and no password was supplied.
+    case passwordRequired
+    /// A password was supplied but did not decrypt the archive.
+    case wrongPassword
+    /// The requested output format is not supported for writing.
+    case unsupportedFormat(String)
+    /// An entry path would escape the destination directory (zip-slip).
+    case unsafeEntryPath(String)
+    /// The user cancelled a long-running operation.
+    case cancelled
+
+    var errorDescription: String? {
+        switch self {
+        case .openFailed(let m):       return "Arşiv açılamadı: \(m)"
+        case .readFailed(let m):       return "Okuma hatası: \(m)"
+        case .writeFailed(let m):      return "Yazma hatası: \(m)"
+        case .passwordRequired:        return "Bu arşiv şifreli. Parola gerekiyor."
+        case .wrongPassword:           return "Parola yanlış."
+        case .unsupportedFormat(let f): return "\(f) biçimi yazma için desteklenmiyor."
+        case .unsafeEntryPath(let p):  return "Güvensiz dosya yolu engellendi: \(p)"
+        case .cancelled:               return "İşlem iptal edildi."
+        }
+    }
+
+    /// Reads the human-readable message libarchive left on `handle`.
+    static func message(_ handle: OpaquePointer?) -> String {
+        guard let handle, let cString = archive_error_string(handle) else {
+            return "bilinmeyen hata"
+        }
+        return String(cString: cString)
+    }
+}
