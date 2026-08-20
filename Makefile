@@ -1,4 +1,4 @@
-.PHONY: all deps libarchive project build run test clean
+.PHONY: all deps libarchive project build run test l10n clean
 
 APP := build/Build/Products/Debug/Stash.app
 
@@ -26,6 +26,10 @@ run: build
 
 test: libarchive
 	./scripts/run-tests.sh
+	./scripts/check-localization.sh
+
+l10n:
+	./scripts/check-localization.sh
 
 clean:
 	rm -rf build Stash.xcodeproj Vendor/libarchive Vendor/.build

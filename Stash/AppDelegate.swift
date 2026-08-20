@@ -8,6 +8,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
 
+        // Drags that were never dropped, and the decrypted contents of wrapper
+        // archives, are left behind in the temporary directory. Sweep the previous
+        // run's before doing anything else.
+        ArchiveScratch.clear()
+
         // The Finder extension talks to us two ways: a distributed notification
         // when we are already running, and launch arguments when we are not.
         DistributedNotificationCenter.default().addObserver(
@@ -104,10 +109,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
-        panel.prompt = "Seç"
+        panel.prompt = String(localized: "Seç")
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         MainActor.assumeIsolated {
             WindowManager.shared.startCompression(sources: panel.urls)
+        }
+    }
+
+    private func buildLanguageMenu() -> NSMenu {
+        let menu = NSMenu()
+        let current = AppLanguage.current
+        for language in AppLanguage.allCases {
+            let item = NSMenuItem(title: language.title,
+                                  action: #selector(changeLanguage(_:)),
+                                  keyEquivalent: "")
+            item.target = self
+            item.representedObject = language.rawValue
+            item.state = language == current ? .on : .off
+            menu.addItem(item)
+            if language == .system { menu.addItem(.separator()) }
+        }
+        return menu
+    }
+
+    @objc private func changeLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let language = AppLanguage(rawValue: raw),
+              language != AppLanguage.current else { return }
+
+        // Menu actions arrive on the main thread; the rest of this file makes the
+        // same promise the same way.
+        MainActor.assumeIsolated {
+            AppLanguage.choose(language)
+            buildMenu()
         }
     }
 
@@ -116,28 +150,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Stash Hakkında", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(withTitle: String(localized: "Stash Hakkında"),
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                        keyEquivalent: "")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Stash'yi Gizle", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        appMenu.addItem(withTitle: "Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        let languageItem = NSMenuItem(title: String(localized: "Dil"), action: nil, keyEquivalent: "")
+        languageItem.submenu = buildLanguageMenu()
+        appMenu.addItem(languageItem)
+
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: String(localized: "Stash'yi Gizle"),
+                        action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: String(localized: "Çık"),
+                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
 
         let fileMenuItem = NSMenuItem()
-        let fileMenu = NSMenu(title: "Dosya")
-        fileMenu.addItem(withTitle: "Yeni Arşiv…", action: #selector(newArchive(_:)), keyEquivalent: "n")
-        fileMenu.addItem(withTitle: "Arşiv Aç…", action: #selector(openDocument(_:)), keyEquivalent: "o")
+        let fileMenu = NSMenu(title: String(localized: "Dosya"))
+        fileMenu.addItem(withTitle: String(localized: "Yeni Arşiv…"),
+                         action: #selector(newArchive(_:)), keyEquivalent: "n")
+        fileMenu.addItem(withTitle: String(localized: "Arşiv Aç…"),
+                         action: #selector(openDocument(_:)), keyEquivalent: "o")
         fileMenu.addItem(.separator())
-        fileMenu.addItem(withTitle: "Pencereyi Kapat", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileMenu.addItem(withTitle: String(localized: "Pencereyi Kapat"),
+                         action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileMenuItem.submenu = fileMenu
         mainMenu.addItem(fileMenuItem)
 
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Düzen")
-        editMenu.addItem(withTitle: "Kes", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Kopyala", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Yapıştır", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "Tümünü Seç", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editMenu = NSMenu(title: String(localized: "Düzen"))
+        editMenu.addItem(withTitle: String(localized: "Kes"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: String(localized: "Kopyala"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Yapıştır"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: String(localized: "Tümünü Seç"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 

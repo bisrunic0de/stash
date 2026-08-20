@@ -37,3 +37,21 @@ xcrun swiftc -Onone \
 
 echo "==> çalıştırılıyor (Homebrew PATH dışında)"
 env PATH=/usr/bin:/bin "$WORK/smoke" "$WORK"
+
+# ArchiveDocument katmanı: sarmalayıcıyı şeffaf açma yalnızca burada sınanabilir.
+echo
+echo "==> model katmanı derleniyor"
+xcrun swiftc -Onone \
+  -import-objc-header "$ROOT/Stash/Stash-Bridging-Header.h" \
+  -I "$VENDOR/include" -L "$VENDOR/lib" \
+  -Xlinker -larchive -Xlinker -lz -Xlinker -lbz2 -Xlinker -liconv -Xlinker -lxml2 \
+  -Xlinker -llzma -Xlinker -lzstd -Xlinker -llz4 \
+  "$ROOT"/Stash/Core/*.swift \
+  "$ROOT/Stash/Model/ArchiveDocument.swift" "$ROOT/Stash/Model/Formatting.swift" \
+  "$ROOT/Stash/UI/ArchiveTable.swift" \
+  "$ROOT/Tests/DocumentSmoke/main.swift" \
+  -o "$WORK/document"
+
+echo "==> model katmanı çalıştırılıyor"
+mkdir -p "$WORK/belge"
+env PATH=/usr/bin:/bin "$WORK/document" "$WORK/belge"

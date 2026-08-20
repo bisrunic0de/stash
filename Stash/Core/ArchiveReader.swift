@@ -93,7 +93,7 @@ enum ArchiveReader {
         let headerEncrypted = archive_read_has_encrypted_entries(handle) > 0
 
         return ArchiveListing(url: url,
-                              formatName: string(archive_format_name(handle)) ?? "bilinmeyen",
+                              formatName: string(archive_format_name(handle)) ?? String(localized: "bilinmeyen"),
                               filterNames: filterNames(handle),
                               entries: entries,
                               isEncrypted: sawEncryptedEntry || headerEncrypted)
@@ -258,7 +258,7 @@ enum ArchiveReader {
         _ = ArchiveEnvironment.prepare
 
         guard let handle = archive_read_new() else {
-            throw ArchiveError.openFailed("libarchive başlatılamadı")
+            throw ArchiveError.openFailed(String(localized: "libarchive başlatılamadı"))
         }
 
         archive_read_support_filter_all(handle)
@@ -320,7 +320,7 @@ enum ArchiveReader {
     private static func makeEntryInfo(_ entry: OpaquePointer) -> ArchiveEntryInfo {
         let rawPath = string(archive_entry_pathname_utf8(entry))
             ?? string(archive_entry_pathname(entry))
-            ?? "(adsız)"
+            ?? String(localized: "(adsız)")
 
         let fileType = archive_entry_filetype(entry)
         let isDirectory = (fileType & S_IFMT) == S_IFDIR || rawPath.hasSuffix("/")
@@ -379,14 +379,24 @@ enum ArchiveReader {
     }
 
     /// Turns a libarchive failure into a typed error, singling out password problems.
+    ///
+    /// The structural signal comes first: libarchive knows whether the archive it is
+    /// reading holds encrypted entries, and a failure on such an archive is a
+    /// password failure whatever the message says. Matching the message alone —
+    /// which is what this did — meant 7-Zip's "Damaged 7-Zip archive" for a wrong
+    /// passphrase was reported to the user as a corrupt file, and it would have
+    /// broken outright the day libarchive shipped translated messages.
     private static func mapFailure(handle: OpaquePointer, password: String?) -> ArchiveError {
+        // Positive means "yes, encrypted entries"; 0 none, negative unknown.
+        let hasEncryptedEntries = archive_read_has_encrypted_entries(handle) > 0
+
         let message = ArchiveError.message(handle).lowercased()
         let mentionsCrypto = message.contains("passphrase")
             || message.contains("password")
             || message.contains("encrypted")
             || message.contains("decrypt")
 
-        if mentionsCrypto {
+        if hasEncryptedEntries || mentionsCrypto {
             return (password?.isEmpty ?? true) ? .passwordRequired : .wrongPassword
         }
         return .readFailed(ArchiveError.message(handle))

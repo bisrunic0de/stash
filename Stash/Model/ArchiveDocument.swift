@@ -38,6 +38,36 @@ final class ArchiveDocument {
     /// Held in memory only, never written to Keychain or disk.
     var password: String?
 
+    /// The decrypted inner archive, when this document is a name-hiding wrapper.
+    ///
+    /// Browsing needs a seekable file, so the wrapper's single entry is unpacked to
+    /// scratch space and read from there. That file is decrypted user data sitting
+    /// on disk, which is why it is deleted the moment the document goes away and
+    /// the whole scratch root is swept at launch.
+    private var unwrapped: URL?
+
+    /// Holds the scratch directory for exactly as long as the document does.
+    ///
+    /// The cleanup lives in this box rather than the document's own `deinit`
+    /// because a `@MainActor` type cannot touch its state from one — and a
+    /// decrypted copy of someone's files is not something to leave lying around
+    /// while we argue with the isolation checker.
+    private final class ScratchDirectory {
+        let url: URL
+        init(_ url: URL) { self.url = url }
+        deinit { try? FileManager.default.removeItem(at: url) }
+    }
+
+    private var scratch: ScratchDirectory?
+
+    /// True when what is on screen came out of a wrapper rather than the file itself.
+    var isWrapped: Bool { unwrapped != nil }
+
+    /// Wrapper contents are read-only: writing back would mean rebuilding both
+    /// layers, and adding a file to the outer ZIP would sit it *beside* the
+    /// wrapper, in the clear, next to the thing that was meant to hide it.
+    var canEdit: Bool { !isWrapped }
+
     /// Set while a long operation is running; drives the progress sheet.
     private(set) var activity: Activity?
 
@@ -81,11 +111,16 @@ final class ArchiveDocument {
         state = .loading
         let target = url
         let currentPassword = password
+        discardUnwrapped()
 
         do {
-            let listing = try await Task.detached(priority: .userInitiated) {
-                try ArchiveReader.list(url: target, password: currentPassword)
+            let result = try await Task.detached(priority: .userInitiated) {
+                try ArchiveDocument.read(url: target, password: currentPassword)
             }.value
+
+            let listing = result.listing
+            self.unwrapped = result.unwrapped
+            self.scratch = result.unwrapped.map { ScratchDirectory($0.deletingLastPathComponent()) }
 
             let tree = ArchiveNode.tree(from: listing.entries)
             self.listing = listing
@@ -101,6 +136,52 @@ final class ArchiveDocument {
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+
+    private struct LoadResult {
+        var listing: ArchiveListing
+        var unwrapped: URL?
+    }
+
+    /// Lists the archive, transparently stepping inside a name-hiding wrapper.
+    nonisolated private static func read(url: URL, password: String?) throws -> LoadResult {
+        let listing = try ArchiveReader.list(url: url, password: password)
+        guard let entry = wrapperEntry(in: listing) else {
+            return LoadResult(listing: listing, unwrapped: nil)
+        }
+
+        let scratch = try ArchiveScratch.makeDirectory()
+        try ArchiveReader.extract(url: url,
+                                  paths: [entry.path],
+                                  to: scratch,
+                                  password: password)
+        let inner = scratch.appendingPathComponent(entry.path)
+
+        var display = try ArchiveReader.list(url: inner)
+        // The inner archive is plain; the protection belongs to the outer one, and
+        // that is what the window should keep reporting.
+        display.url = url
+        display.isEncrypted = true
+        return LoadResult(listing: display, unwrapped: inner)
+    }
+
+    /// The single opaque entry of an archive Stash built with names hidden.
+    ///
+    /// Matched by exact name rather than by shape, on purpose: an encrypted ZIP
+    /// that merely happens to hold one tarball is somebody else's archive, and
+    /// silently opening a layer deeper would misrepresent what they have.
+    nonisolated private static func wrapperEntry(in listing: ArchiveListing) -> ArchiveEntryInfo? {
+        guard listing.isEncrypted else { return nil }
+        let files = listing.entries.filter { !$0.isDirectory }
+        guard files.count == 1, let only = files.first,
+              only.path == ArchiveWriter.hiddenContentsName else { return nil }
+        return only
+    }
+
+    /// Deletes the decrypted copy as soon as it is no longer on screen.
+    private func discardUnwrapped() {
+        scratch = nil
+        unwrapped = nil
     }
 
     /// Flattens the tree into an id lookup, root included.
@@ -125,7 +206,7 @@ final class ArchiveDocument {
     /// moment it was dismissed, since that state is what asks for it.
     func declinePassword() {
         password = nil
-        state = .failed("Parola girilmediği için arşiv açılmadı.")
+        state = .failed(String(localized: "Parola girilmediği için arşiv açılmadı."))
     }
 
     // MARK: - Navigation
@@ -163,11 +244,11 @@ final class ArchiveDocument {
             ? Set(selectedNodes.map(\.path))
             : nil
 
-        try await run(title: "Çıkarılıyor") { [url, password] cancellation, report in
-            try ArchiveReader.extract(url: url,
+        try await run(title: String(localized: "Çıkarılıyor")) { [contentURL, contentPassword] cancellation, report in
+            try ArchiveReader.extract(url: contentURL,
                                       paths: paths,
                                       to: destination,
-                                      password: password,
+                                      password: contentPassword,
                                       onConflict: onConflict,
                                       cancellation: cancellation,
                                       progress: report)
@@ -175,17 +256,25 @@ final class ArchiveDocument {
     }
 
     func testIntegrity() async throws {
-        try await run(title: "Doğrulanıyor") { [url, password] cancellation, report in
-            try ArchiveReader.test(url: url,
-                                   password: password,
+        try await run(title: String(localized: "Doğrulanıyor")) { [contentURL, contentPassword] cancellation, report in
+            try ArchiveReader.test(url: contentURL,
+                                   password: contentPassword,
                                    cancellation: cancellation,
                                    progress: report)
         }
     }
 
+    /// What the file operations read from: the wrapper's contents when there is
+    /// one, the archive itself otherwise.
+    var contentURL: URL { unwrapped ?? url }
+
+    /// The inner archive is not itself encrypted; only the wrapper was.
+    var contentPassword: String? { unwrapped == nil ? password : nil }
+
     func addFiles(_ sources: [URL]) async throws {
+        guard canEdit else { throw ArchiveError.readOnlyArchive }
         let insideDirectory = currentDirectory?.path ?? ""
-        try await run(title: "Ekleniyor") { [url, password] cancellation, report in
+        try await run(title: String(localized: "Ekleniyor")) { [url, password] cancellation, report in
             try ArchiveWriter.add(sources: sources,
                                   to: url,
                                   insideDirectory: insideDirectory,
@@ -197,10 +286,11 @@ final class ArchiveDocument {
     }
 
     func removeSelection() async throws {
+        guard canEdit else { throw ArchiveError.readOnlyArchive }
         let paths = Set(selectedNodes.map(\.path))
         guard !paths.isEmpty else { throw ArchiveError.emptySelection }
 
-        try await run(title: "Siliniyor") { [url, password] cancellation, report in
+        try await run(title: String(localized: "Siliniyor")) { [url, password] cancellation, report in
             try ArchiveWriter.remove(paths: paths,
                                      from: url,
                                      password: password,
@@ -212,6 +302,41 @@ final class ArchiveDocument {
 
     func cancelActivity() {
         cancellation?.cancel()
+    }
+
+    // MARK: - Drag extraction
+
+    /// True while the progress sheet belongs to a drag rather than to `run`.
+    private var dragOwnsActivity = false
+
+    /// Shows the progress sheet for files being dragged out of the archive.
+    ///
+    /// A drag that starts while another operation is running leaves that
+    /// operation's sheet alone — it owns the window, and stealing it would put a
+    /// cancel button in front of the user that stops the wrong thing.
+    func beginDragActivity(_ name: String, cancellation token: ArchiveCancellation) {
+        guard activity == nil else { return }
+        dragOwnsActivity = true
+        cancellation = token
+        activity = Activity(title: String(localized: "Çıkarılıyor"),
+                            detail: name,
+                            fraction: 0,
+                            isIndeterminate: true)
+    }
+
+    func updateDragActivity(_ progress: ArchiveProgress) {
+        guard dragOwnsActivity else { return }
+        activity = Activity(title: String(localized: "Çıkarılıyor"),
+                            detail: progress.currentPath,
+                            fraction: progress.fraction,
+                            isIndeterminate: progress.totalUnits == 0)
+    }
+
+    func endDragActivity() {
+        guard dragOwnsActivity else { return }
+        dragOwnsActivity = false
+        activity = nil
+        cancellation = nil
     }
 
     /// Runs `work` on a background thread while publishing progress to the UI.

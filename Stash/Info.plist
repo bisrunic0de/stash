@@ -25,6 +25,16 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 
+	<!-- Declared explicitly rather than left for macOS to infer from the .lproj
+	     folders, so Stash reliably appears in System Settings › General ›
+	     Language & Region › Applications, where a user can pin one app to one
+	     language without changing the whole system. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>tr</string>
+		<string>en</string>
+	</array>
+
 	<!-- Two entries rather than one, because the two groups deserve different
 	     ranks. macOS cannot open RAR, 7z, Zstandard or CAB at all, so Stash claims
 	     those outright. ZIP, tar and gzip already have a system handler; taking

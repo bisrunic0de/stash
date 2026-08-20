@@ -44,11 +44,11 @@ enum ArchiveFormat: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .zip:      return "Her yerde açılır. AES-256 şifreleme destekler."
-        case .sevenZip: return "En iyi sıkıştırma oranı. Şifreleme yok."
-        case .tarGz:    return "Unix standardı, hızlı."
-        case .tarXz:    return "Unix standardı, küçük çıktı, yavaş."
-        case .tarZst:   return "Modern, hem hızlı hem küçük."
+        case .zip:      return String(localized: "Her yerde açılır. AES-256 şifreleme destekler.")
+        case .sevenZip: return String(localized: "En iyi sıkıştırma oranı. Şifreleme yok.")
+        case .tarGz:    return String(localized: "Unix standardı, hızlı.")
+        case .tarXz:    return String(localized: "Unix standardı, küçük çıktı, yavaş.")
+        case .tarZst:   return String(localized: "Modern, hem hızlı hem küçük.")
         }
     }
 }
@@ -64,10 +64,10 @@ enum CompressionLevel: Int, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .store:   return "Saklama (sıkıştırma yok)"
-        case .fast:    return "Hızlı"
-        case .normal:  return "Normal"
-        case .maximum: return "En iyi"
+        case .store:   return String(localized: "Saklama (sıkıştırma yok)")
+        case .fast:    return String(localized: "Hızlı")
+        case .normal:  return String(localized: "Normal")
+        case .maximum: return String(localized: "En iyi")
         }
     }
 }

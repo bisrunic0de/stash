@@ -15,7 +15,7 @@ struct ExtractProgressView: View {
 
 extension ArchiveDocument.Activity {
     /// Shown for the moment between the window appearing and the first progress report.
-    static let starting = ArchiveDocument.Activity(title: "Çıkarılıyor",
+    static let starting = ArchiveDocument.Activity(title: String(localized: "Çıkarılıyor"),
                                                   detail: "",
                                                   fraction: 0,
                                                   isIndeterminate: true)

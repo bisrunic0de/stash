@@ -44,17 +44,14 @@ final class ConflictResolver: @unchecked Sendable {
 
     private static func ask(about url: URL, archiveName: String) -> Answer {
         let alert = NSAlert()
-        alert.messageText = "\"\(url.lastPathComponent)\" zaten var"
-        alert.informativeText = """
-            Bu dosya hedef klasörde zaten bulunuyor. \(archiveName) arşivindeki \
-            kopyayla ne yapılsın?
-            """
+        alert.messageText = String(localized: "\"\(url.lastPathComponent)\" zaten var")
+        alert.informativeText = String(localized: "Bu dosya hedef klasörde zaten bulunuyor. \(archiveName) arşivindeki kopyayla ne yapılsın?")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "İkisini de tut")
-        alert.addButton(withTitle: "Üzerine yaz")
-        alert.addButton(withTitle: "Atla")
+        alert.addButton(withTitle: String(localized: "İkisini de tut"))
+        alert.addButton(withTitle: String(localized: "Üzerine yaz"))
+        alert.addButton(withTitle: String(localized: "Atla"))
 
-        let applyToAll = NSButton(checkboxWithTitle: "Aynısını kalan dosyalara da uygula",
+        let applyToAll = NSButton(checkboxWithTitle: String(localized: "Aynısını kalan dosyalara da uygula"),
                                   target: nil,
                                   action: nil)
         alert.accessoryView = applyToAll
@@ -78,12 +75,12 @@ final class ConflictResolver: @unchecked Sendable {
     static func askAboutExistingArchive(at url: URL) -> DestinationChoice {
         onMainThread {
             let alert = NSAlert()
-            alert.messageText = "\"\(url.lastPathComponent)\" zaten var"
-            alert.informativeText = "Bu klasörde aynı adlı bir dosya bulunuyor."
+            alert.messageText = String(localized: "\"\(url.lastPathComponent)\" zaten var")
+            alert.informativeText = String(localized: "Bu klasörde aynı adlı bir dosya bulunuyor.")
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "İkisini de tut")
-            alert.addButton(withTitle: "Değiştir")
-            alert.addButton(withTitle: "Vazgeç")
+            alert.addButton(withTitle: String(localized: "İkisini de tut"))
+            alert.addButton(withTitle: String(localized: "Değiştir"))
+            alert.addButton(withTitle: String(localized: "Vazgeç"))
 
             switch alert.runModal() {
             case .alertSecondButtonReturn: return DestinationChoice.replace

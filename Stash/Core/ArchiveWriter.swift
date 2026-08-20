@@ -18,17 +18,38 @@ enum ArchiveWriter {
 
     // MARK: - Creating
 
+    /// The single entry a name-hiding archive shows to anyone without the password.
+    ///
+    /// Deliberately neutral and untranslated: it is the one thing an onlooker can
+    /// read, so it must give away nothing — not the contents, not the language of
+    /// the person who made it.
+    static let hiddenContentsName = "archive.tar.gz"
+
     /// Compresses `sources` into a new archive at `destination`.
     ///
     /// - Parameter password: only honoured for ZIP, which is the one format
     ///   libarchive can encrypt on write (WinZip AES-256).
+    /// - Parameter hidesFileNames: wraps everything in a single inner archive so
+    ///   the encrypted result reveals no file names. See `createHidingNames`.
     static func create(sources: [URL],
                        destination: URL,
                        format: ArchiveFormat,
                        level: CompressionLevel = .normal,
                        password: String? = nil,
+                       hidesFileNames: Bool = false,
                        cancellation: ArchiveCancellation? = nil,
                        progress: ((ArchiveProgress) -> Void)? = nil) throws {
+
+        if hidesFileNames {
+            try createHidingNames(sources: sources,
+                                  destination: destination,
+                                  format: format,
+                                  level: level,
+                                  password: password,
+                                  cancellation: cancellation,
+                                  progress: progress)
+            return
+        }
 
         let items = try enumerateItems(from: sources)
         let totalBytes = items.reduce(Int64(0)) { $0 + (fileSize(of: $1.sourceURL) ?? 0) }
@@ -59,6 +80,57 @@ enum ArchiveWriter {
             throw ArchiveError.writeFailed(ArchiveError.message(handle))
         }
         progress?(ArchiveProgress(currentPath: "", completedUnits: totalBytes, totalUnits: totalBytes))
+    }
+
+    /// Builds an encrypted archive that shows no file names.
+    ///
+    /// AES-256 in ZIP encrypts contents but leaves every name and size readable
+    /// without the password — enough to know that "payslip.pdf" is in there. The
+    /// format that solves this properly is 7-Zip's encrypted header, which
+    /// libarchive cannot write at all. What it *can* do is put everything inside
+    /// one inner archive and encrypt that, which hides the names just as well: an
+    /// onlooker sees a single opaque entry.
+    ///
+    /// The cost is real and belongs in the interface, not hidden here: a tar
+    /// cannot be browsed or partially extracted without streaming through it, so
+    /// the archive Stash is best at — walk in, take one file — is exactly what
+    /// this option gives up.
+    private static func createHidingNames(sources: [URL],
+                                          destination: URL,
+                                          format: ArchiveFormat,
+                                          level: CompressionLevel,
+                                          password: String?,
+                                          cancellation: ArchiveCancellation?,
+                                          progress: ((ArchiveProgress) -> Void)?) throws {
+
+        guard format.supportsEncryption else {
+            throw ArchiveError.encryptionUnsupported(format.displayName)
+        }
+        // Hiding names without encrypting them protects nothing: anyone could
+        // unwrap the inner archive and read the list.
+        guard let password, !password.isEmpty else {
+            throw ArchiveError.passwordRequired
+        }
+
+        let scratch = try ArchiveScratch.makeDirectory()
+        defer { try? FileManager.default.removeItem(at: scratch) }
+
+        // Compress once, on the inside. The wrapper only encrypts, so it stores.
+        let inner = scratch.appendingPathComponent(hiddenContentsName)
+        try create(sources: sources,
+                   destination: inner,
+                   format: .tarGz,
+                   level: level,
+                   cancellation: cancellation,
+                   progress: progress)
+
+        try create(sources: [inner],
+                   destination: destination,
+                   format: format,
+                   level: .store,
+                   password: password,
+                   cancellation: cancellation,
+                   progress: progress)
     }
 
     // MARK: - Editing
@@ -215,7 +287,7 @@ enum ArchiveWriter {
         }
 
         guard let handle = archive_write_new() else {
-            throw ArchiveError.writeFailed("libarchive başlatılamadı")
+            throw ArchiveError.writeFailed(String(localized: "libarchive başlatılamadı"))
         }
 
         var options: [String] = []
@@ -283,7 +355,7 @@ enum ArchiveWriter {
         _ = ArchiveEnvironment.prepare
 
         guard let handle = archive_read_new() else {
-            throw ArchiveError.openFailed("libarchive başlatılamadı")
+            throw ArchiveError.openFailed(String(localized: "libarchive başlatılamadı"))
         }
         archive_read_support_filter_all(handle)
         archive_read_support_format_all(handle)
@@ -307,13 +379,13 @@ enum ArchiveWriter {
     @discardableResult
     private static func write(item: Item, to handle: OpaquePointer) throws -> Int64 {
         guard let entry = archive_entry_new() else {
-            throw ArchiveError.writeFailed("entry ayrılamadı")
+            throw ArchiveError.writeFailed(String(localized: "entry ayrılamadı"))
         }
         defer { archive_entry_free(entry) }
 
         var info = stat()
         guard lstat(item.sourceURL.path, &info) == 0 else {
-            throw ArchiveError.writeFailed("okunamadı: \(item.sourceURL.lastPathComponent)")
+            throw ArchiveError.writeFailed(String(localized: "okunamadı: \(item.sourceURL.lastPathComponent)"))
         }
 
         archive_entry_copy_stat(entry, &info)

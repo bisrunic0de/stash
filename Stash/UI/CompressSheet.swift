@@ -12,6 +12,7 @@ struct CompressSheet: View {
     @State private var format: ArchiveFormat = .zip
     @State private var level: CompressionLevel = .normal
     @State private var usePassword = false
+    @State private var hideNames = false
     @State private var password = ""
     @State private var confirmation = ""
     @State private var isRevealed = false
@@ -89,6 +90,14 @@ struct CompressSheet: View {
                         Text("Parolayı kaybederseniz arşiv geri getirilemez. Stash parolayı hiçbir yere kaydetmez.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+
+                        Toggle("Dosya adlarını da gizle", isOn: $hideNames)
+
+                        Text(hideNames
+                             ? "Her şey tek bir dosyaya sarılır: parolası olmayan biri hiçbir dosya adını göremez. Karşılığında bu arşivde içinde gezinme ve tek dosya çıkarma çalışmaz."
+                             : "Parola yalnızca içeriği korur; dosya adları ve boyutları parolasız da görünür.")
+                            .font(.caption)
+                            .foregroundStyle(hideNames ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
                     }
                 }
             }
@@ -108,6 +117,11 @@ struct CompressSheet: View {
         // one the whole sheet collapses to a few rows tall.
         .frame(width: 460, height: 560)
         .onAppear(perform: configureDefaults)
+        .onChange(of: usePassword) { _, enabled in
+            // Hiding names without a password protects nothing, so the option
+            // cannot outlive the password it depends on.
+            if !enabled { hideNames = false }
+        }
         .onChange(of: isRevealed) { _, revealed in
             // Hiding again does not put the user back where they started: they
             // have already read the password, so carry it into the confirmation
@@ -122,7 +136,7 @@ struct CompressSheet: View {
                 Text("Arşiv oluştur").font(.headline)
                 Text(sources.count == 1
                      ? sources[0].lastPathComponent
-                     : "\(sources.count) öğe")
+                     : String(localized: "\(sources.count) öğe"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -138,7 +152,8 @@ struct CompressSheet: View {
         if sources.count == 1 {
             archiveName = sources[0].deletingPathExtension().lastPathComponent
         } else {
-            archiveName = sources.first?.deletingLastPathComponent().lastPathComponent ?? "Arşiv"
+            archiveName = sources.first?.deletingLastPathComponent().lastPathComponent
+                ?? String(localized: "Arşiv")
         }
         if startEncrypted {
             usePassword = true
@@ -164,7 +179,8 @@ struct CompressSheet: View {
                                       destination: destination,
                                       format: format,
                                       level: level,
-                                      password: usePassword ? password : nil))
+                                      password: usePassword ? password : nil,
+                                      hidesFileNames: usePassword && hideNames))
     }
 }
 
@@ -179,7 +195,7 @@ extension CompressSheet {
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .drop(while: { $0 == "." })
-        return cleaned.isEmpty ? "Arşiv" : String(cleaned)
+        return cleaned.isEmpty ? String(localized: "Arşiv") : String(cleaned)
     }
 }
 
@@ -190,4 +206,7 @@ struct CompressionRequest {
     var format: ArchiveFormat
     var level: CompressionLevel
     var password: String?
+    /// Wrap everything in one inner archive so no file name is readable without
+    /// the password. Only meaningful together with `password`.
+    var hidesFileNames: Bool = false
 }

@@ -21,7 +21,8 @@ final class CompressionRunner {
     func run(_ request: CompressionRequest) async {
         let token = ArchiveCancellation()
         cancellation = token
-        activity = ArchiveDocument.Activity(title: "Sıkıştırılıyor",
+        let title = String(localized: "Sıkıştırılıyor")
+        activity = ArchiveDocument.Activity(title: title,
                                             detail: "",
                                             fraction: 0,
                                             isIndeterminate: true)
@@ -42,11 +43,12 @@ final class CompressionRunner {
                                      format: request.format,
                                      level: request.level,
                                      password: request.password,
+                                     hidesFileNames: request.hidesFileNames,
                                      cancellation: token) { continuation.yield($0) }
         }
 
         for await progress in stream {
-            activity = ArchiveDocument.Activity(title: "Sıkıştırılıyor",
+            activity = ArchiveDocument.Activity(title: title,
                                                 detail: progress.currentPath,
                                                 fraction: progress.fraction,
                                                 isIndeterminate: progress.totalUnits == 0)

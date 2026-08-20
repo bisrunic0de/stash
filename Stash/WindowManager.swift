@@ -60,7 +60,7 @@ final class WindowManager {
     func startCompression(sources: [URL], encrypted: Bool = false) {
         guard !sources.isEmpty else { return }
 
-        _ = present(title: "Arşiv oluştur", resizable: false) { [weak self] id in
+        _ = present(title: String(localized: "Arşiv oluştur"), resizable: false) { [weak self] id in
             CompressWindow(sources: sources, startEncrypted: encrypted) { self?.close(id) }
         }
     }

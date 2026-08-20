@@ -29,29 +29,33 @@ enum ArchiveError: LocalizedError, Equatable {
     case unsafeEntryPath(String)
     /// An operation was asked to work on a selection that resolved to nothing.
     case emptySelection
+    /// The archive can be read but not written — a wrapper archive's contents.
+    case readOnlyArchive
     /// The user cancelled a long-running operation.
     case cancelled
 
     var errorDescription: String? {
         switch self {
-        case .openFailed(let m):       return "Arşiv açılamadı: \(m)"
-        case .readFailed(let m):       return "Okuma hatası: \(m)"
-        case .writeFailed(let m):      return "Yazma hatası: \(m)"
-        case .passwordRequired:        return "Bu arşiv şifreli. Parola gerekiyor."
-        case .wrongPassword:           return "Parola yanlış."
-        case .unsupportedFormat(let f): return "\(f) biçimi yazma için desteklenmiyor."
+        case .openFailed(let m):       return String(localized: "Arşiv açılamadı: \(m)")
+        case .readFailed(let m):       return String(localized: "Okuma hatası: \(m)")
+        case .writeFailed(let m):      return String(localized: "Yazma hatası: \(m)")
+        case .passwordRequired:        return String(localized: "Bu arşiv şifreli. Parola gerekiyor.")
+        case .wrongPassword:           return String(localized: "Parola yanlış.")
+        case .unsupportedFormat(let f): return String(localized: "\(f) biçimi yazma için desteklenmiyor.")
         case .encryptionUnsupported(let f):
-            return "\(f) biçimi şifreli yazmayı desteklemiyor. Şifreli arşiv için ZIP (AES-256) kullanın."
-        case .unsafeEntryPath(let p):  return "Güvensiz dosya yolu engellendi: \(p)"
-        case .emptySelection:          return "Seçili öğe bulunamadı, işlem yapılmadı."
-        case .cancelled:               return "İşlem iptal edildi."
+            return String(localized: "\(f) biçimi şifreli yazmayı desteklemiyor. Şifreli arşiv için ZIP (AES-256) kullanın.")
+        case .unsafeEntryPath(let p):  return String(localized: "Güvensiz dosya yolu engellendi: \(p)")
+        case .emptySelection:          return String(localized: "Seçili öğe bulunamadı, işlem yapılmadı.")
+        case .readOnlyArchive:
+            return String(localized: "Adları gizlenmiş arşivler düzenlenemiyor. Yeni bir arşiv oluşturun.")
+        case .cancelled:               return String(localized: "İşlem iptal edildi.")
         }
     }
 
     /// Reads the human-readable message libarchive left on `handle`.
     static func message(_ handle: OpaquePointer?) -> String {
         guard let handle, let cString = archive_error_string(handle) else {
-            return "bilinmeyen hata"
+            return String(localized: "bilinmeyen hata")
         }
         return String(cString: cString)
     }

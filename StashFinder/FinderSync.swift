@@ -41,18 +41,20 @@ final class FinderSync: FIFinderSync {
         let allArchives = archives.count == selection.count
 
         if allArchives {
-            add(to: menu, title: "Stash ile aç", action: #selector(openInStash(_:)))
+            add(to: menu, title: String(localized: "Stash ile aç"), action: #selector(openInStash(_:)))
             add(to: menu,
-                title: archives.count == 1 ? "Buraya çıkar" : "Her birini kendi klasörüne çıkar",
+                title: archives.count == 1
+                    ? String(localized: "Buraya çıkar")
+                    : String(localized: "Her birini kendi klasörüne çıkar"),
                 action: #selector(extractHere(_:)))
             menu.addItem(.separator())
         }
 
         let label = selection.count == 1
-            ? "\"\(selection[0].lastPathComponent)\" dosyasını sıkıştır…"
-            : "\(selection.count) öğeyi sıkıştır…"
+            ? String(localized: "\"\(selection[0].lastPathComponent)\" dosyasını sıkıştır…")
+            : String(localized: "\(selection.count) öğeyi sıkıştır…")
         add(to: menu, title: label, action: #selector(compress(_:)))
-        add(to: menu, title: "Şifreli ZIP olarak sıkıştır…", action: #selector(compressEncrypted(_:)))
+        add(to: menu, title: String(localized: "Şifreli ZIP olarak sıkıştır…"), action: #selector(compressEncrypted(_:)))
 
         return menu
     }

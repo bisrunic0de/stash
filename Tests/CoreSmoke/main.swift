@@ -243,5 +243,35 @@ expectThrows("boş seçimle çıkarma reddedildi", ArchiveError.emptySelection) 
     try ArchiveReader.extract(url: zip, paths: [], to: out.appendingPathComponent("bosecim"))
 }
 
+print("\n[15] Adları gizleyen şifreli arşiv")
+let hidden = root.appendingPathComponent("adlar-gizli.zip")
+try ArchiveWriter.create(sources: [source], destination: hidden, format: .zip,
+                         level: .normal, password: "parola123", hidesFileNames: true)
+
+let outside = try ArchiveReader.list(url: hidden)
+check("dışarıdan tek girdi görünüyor", outside.entries.filter { !$0.isDirectory }.count == 1)
+check("görünen ad nötr", outside.entries.contains { $0.path == ArchiveWriter.hiddenContentsName })
+check("gerçek dosya adları sızmıyor", !outside.entries.contains { $0.path.contains("günlük") })
+check("şifreli olarak işaretli", outside.isEncrypted)
+expectThrows("parolasız açılamıyor", ArchiveError.passwordRequired) {
+    try ArchiveReader.extract(url: hidden, to: out.appendingPathComponent("gizli-dis"))
+}
+
+let stage = out.appendingPathComponent("gizli-ic")
+try ArchiveReader.extract(url: hidden, to: stage, password: "parola123")
+let innerList = try ArchiveReader.list(url: stage.appendingPathComponent(ArchiveWriter.hiddenContentsName))
+check("içeride gerçek dosyalar duruyor", innerList.fileCount == 3)
+check("türkçe adlar korunmuş", innerList.entries.contains { $0.path.hasSuffix("günlük.txt") })
+check("iç içe yol korunmuş", innerList.entries.contains { $0.path.hasSuffix("alt/derin/iğne.txt") })
+
+expectThrows("parolasız gizleme reddedildi", ArchiveError.passwordRequired) {
+    try ArchiveWriter.create(sources: [source], destination: root.appendingPathComponent("olmaz-gizli.zip"),
+                             format: .zip, hidesFileNames: true)
+}
+expectThrows("7z ile gizleme reddedildi", ArchiveError.encryptionUnsupported("7z")) {
+    try ArchiveWriter.create(sources: [source], destination: root.appendingPathComponent("olmaz-gizli.7z"),
+                             format: .sevenZip, password: "parola123", hidesFileNames: true)
+}
+
 print("\n\(checks - failures)/\(checks) test geçti")
 exit(failures == 0 ? 0 : 1)

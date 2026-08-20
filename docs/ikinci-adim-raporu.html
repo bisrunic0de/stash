@@ -1,0 +1,592 @@
+<title>Stash İki Dilde</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+  /* Serinin üçüncüsü: aynı vezin, üçüncü ses. Denetimin mavisi, onarımın yeşili,
+     ve bu sefer rengi ürünün kendisinden aldık — uygulama ikonunun moru. */
+  :root {
+    --ground:   #EFEDF4;
+    --surface:  #FFFFFF;
+    --ink:      #14101E;
+    --muted:    #605875;
+    --line:     #D9D5E4;
+    --line-soft:#E8E5EF;
+    --accent:   #5B3FC4;
+    --accent-w: #EAE5FA;
+    --open:     #8A6410;
+    --open-w:   #FAF0DC;
+    --eye:      #A8305F;
+    --eye-w:    #FBE7EF;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:   #0E0B16;
+      --surface:  #17131F;
+      --ink:      #EAE6F4;
+      --muted:    #9A92B0;
+      --line:     #2A2338;
+      --line-soft:#1E1829;
+      --accent:   #A992FF;
+      --accent-w: #1E1733;
+      --open:     #E2B657;
+      --open-w:   #2A2110;
+      --eye:      #F58FB4;
+      --eye-w:    #2E1420;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:   #0E0B16;
+    --surface:  #17131F;
+    --ink:      #EAE6F4;
+    --muted:    #9A92B0;
+    --line:     #2A2338;
+    --line-soft:#1E1829;
+    --accent:   #A992FF;
+    --accent-w: #1E1733;
+    --open:     #E2B657;
+    --open-w:   #2A2110;
+    --eye:      #F58FB4;
+    --eye-w:    #2E1420;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.62;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 0 24px 96px; }
+
+  .masthead { padding: 64px 0 28px; border-bottom: 2px solid var(--ink); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(44px, 8vw, 76px);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .kicker {
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--muted);
+    margin: 16px 0 0;
+    max-width: 60ch;
+    text-wrap: balance;
+  }
+
+  .verdict { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .tag.good { color: var(--accent); background: var(--accent-w); border-color: transparent; }
+  .tag.eye  { color: var(--eye);    background: var(--eye-w);    border-color: transparent; }
+  .tag.open { color: var(--open);   background: var(--open-w);   border-color: transparent; }
+
+  .counters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .counter { background: var(--surface); padding: 18px 16px; }
+  .counter .n {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1.1;
+  }
+  .counter .was {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: block;
+    margin-top: 4px;
+  }
+  .counter .l {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 6px;
+  }
+  @media (max-width: 620px) { .counters { grid-template-columns: repeat(2, 1fr); } }
+
+  section { margin-top: 64px; }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 34px);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+
+  p { margin: 0 0 16px; max-width: 68ch; }
+  p:last-child { margin-bottom: 0; }
+  .lede { font-size: 19px; }
+  strong { font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--accent-w);
+    color: var(--ink);
+    padding: 1px 5px;
+    border-radius: 2px;
+    word-break: break-word;
+  }
+
+  .ledger { border-top: 1px solid var(--ink); margin-top: 28px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    gap: 24px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .row .gutter { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
+
+  .rank {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 26px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1;
+  }
+
+  .state {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-w);
+  }
+  .state.eye  { color: var(--eye);  background: var(--eye-w); }
+  .state.open { color: var(--open); background: var(--open-w); }
+
+  .row h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+
+  .row p { font-size: 16.5px; }
+
+  .meta {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.7;
+    word-break: break-word;
+  }
+  .meta b {
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1fr; gap: 10px; }
+    .row .gutter { display: flex; align-items: center; gap: 12px; padding-top: 0; }
+    .state { margin-top: 0; }
+  }
+
+  .proof {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    margin: 14px 0 0;
+    overflow-x: auto;
+  }
+  .proof pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 0;
+    color: var(--ink);
+    white-space: pre;
+  }
+  .proof .cmt { color: var(--muted); }
+  .proof .ok { color: var(--accent); font-weight: 600; }
+
+  .minor { border-top: 1px solid var(--line); margin-top: 24px; }
+  .minor-item {
+    display: grid;
+    grid-template-columns: 1fr 250px;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+    align-items: baseline;
+  }
+  .minor-item span:first-child { font-size: 16px; }
+  .minor-item .where {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    word-break: break-word;
+  }
+  @media (max-width: 620px) {
+    .minor-item { grid-template-columns: 1fr; gap: 4px; }
+    .minor-item .where { text-align: left; }
+  }
+
+  .checklist {
+    margin-top: 24px;
+    border: 1px solid var(--eye);
+    background: var(--eye-w);
+    padding: 22px 24px;
+  }
+  .checklist h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 19px;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+  .checklist ol { margin: 0; padding-left: 22px; }
+  .checklist li { margin-bottom: 9px; font-size: 16.5px; }
+  .checklist li::marker { color: var(--eye); font-family: var(--mono); font-size: 13px; }
+
+  .steps {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .step { background: var(--surface); padding: 28px 26px; }
+  .step.done { background: var(--accent-w); }
+  .step-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+  .step-n {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .step h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 23px;
+    letter-spacing: -0.015em;
+    margin: 0;
+    flex: 1 1 240px;
+  }
+  .step .when { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .step ul { margin: 0; padding-left: 20px; }
+  .step li { margin-bottom: 7px; font-size: 16.5px; }
+  .step li::marker { color: var(--accent); }
+  .gate {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .gate b { color: var(--ink); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .colophon {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 2px solid var(--ink);
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .colophon p { max-width: 72ch; }
+
+  a { color: var(--accent); }
+  a:focus-visible, :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Adım 2 · 20 Ağustos 2026 · serinin üçüncüsü</p>
+    <h1>Stash İki Dilde</h1>
+    <p class="kicker">Arayüz artık Türkçe ve İngilizce konuşuyor, dil uygulamanın içinden seçiliyor, ve dosya listesi Finder'ın yaptığı işi yapabiliyor. Adım 2'nin işi bitti; kapıyı açacak olan bir çift göz.</p>
+    <div class="verdict">
+      <span class="tag good">Adım 2 tamamlandı</span>
+      <span class="tag good">127 metin, 2 dil</span>
+      <span class="tag good">85 test kontrolü</span>
+      <span class="tag eye">Kapı: görsel doğrulama bekliyor</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="counters">
+      <div class="counter"><span class="n">127</span><span class="was">← 0</span><span class="l">çevrili metin</span></div>
+      <div class="counter"><span class="n">85</span><span class="was">← 67</span><span class="l">test kontrolü</span></div>
+      <div class="counter"><span class="n">4.230</span><span class="was">← 3.328</span><span class="l">satır Swift</span></div>
+      <div class="counter"><span class="n">30</span><span class="was">← 26</span><span class="l">kaynak dosya</span></div>
+    </div>
+    <p class="meta"><b>Serideki yeri</b> — <code>docs/denetim-raporu.html</code> teşhisti, <code>docs/onarim-raporu.html</code> onarımdı, bu üçüncüsü ürünleşme. Öncekilerin ikisi de olduğu gibi duruyor; bu rapor onları düzeltmiyor, üzerlerine yazıyor.</p>
+  </section>
+
+  <section>
+    <h2>Adım 2'nin maddeleri</h2>
+    <p class="section-title">Planlanan beş iş, beşi de kapandı</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">01</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Arayüz iki dilli — ve liste elle değil, derleyiciyle çıkarıldı</h3>
+          <p>Metinler <code>String(localized:)</code>'e taşındı, <code>SWIFT_EMIT_LOC_STRINGS</code> açıldı ve çeviri listesi <strong>derleyicinin ürettiği <code>.stringsdata</code> dosyalarından</strong> alındı. Elle grep'lemek yanlış cevap verirdi: <code>Text(koşul ? "a" : "b")</code> biçimindeki ifadeler SwiftUI'ya <code>String</code> olarak gittiği için yerelleştirilebilir sayılmıyor, ve tam da böyle iki metin — "Klasör" ile "%lld öğe" — bu yolla yakalandı.</p>
+          <p>Çoğullar ayrı ele alındı, çünkü Türkçe sayıdan sonra çekim yapmaz, İngilizce yapar: <code>%lld dosya</code> karşılığında <code>%lld file</code> ve <code>%lld files</code> duruyor. Yüzde biçimi de biçim dizesinden alınıp yerele bağlandı — <code>%42</code> ve <code>42%</code> aynı koddan çıkıyor.</p>
+          <div class="proof"><pre>tr → tr      en → en      tr-TR → tr      de → <span class="ok">en</span>
+<span class="cmt">// bilinmeyen bir dil Türkçeye değil İngilizceye düşüyor — dağıtım için doğrusu bu</span></pre></div>
+          <p class="meta"><b>Yer</b> Stash/Resources/Localizable.xcstrings · her kaynak dosya · project.yml</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">02</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Mimari şüphesi ölçülerek kapandı — ve yersizmiş</h3>
+          <p>İki rapordur "elle sınanmalı" diye duran madde şuydu: <code>.toolbar</code>, <code>.searchable</code> ve <code>.navigationSubtitle</code> düz bir <code>NSHostingController</code> içinde çalışıyor mu, yoksa pencere mimarisi <code>NavigationStack</code>'e mi taşınmalı? Ekran görüntüsü olmadan da ölçülebilirdi: pencereyi kurup <code>NSToolbar</code>'ına sormak yeter.</p>
+          <div class="proof"><pre>── düz NSHostingController
+   toolbar öğeleri: 5   (3 düğme + esnek boşluk + com.apple.SwiftUI.search)
+   pencere başlığı: Başlık      alt başlık: "Alt başlık"
+── NavigationStack
+   toolbar öğeleri: 5   <span class="cmt">(birebir aynı — taşımanın hiçbir faydası yok)</span></pre></div>
+          <p>İki <code>.sheet</code>'in aynı görünüme bağlanması da sınandı: tek tek de, ikisi aynı anda da açılıyor. Böylece iki "açık" madde tek sondayla kapandı ve gereksiz bir yeniden yazımdan kaçınıldı.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">03</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Dosya listesi AppKit'e taşındı, çoklu sürükleme gerçek oldu</h3>
+          <p>SwiftUI <code>Table</code>'da bir sürükleme oturumu tek öğe taşır: üç dosya seçip sürüklesen imlecin altındaki gider. Arşivden dışarı dosya çekmek bu ürünün ana hareketlerinden biri, o yüzden tablonun altına <code>NSTableView</code> kondu ve her satır <code>NSFilePromiseProvider</code> ile kendi dosya sözünü veriyor. Çıkarma yine tembel — bırakılana kadar hiçbir şey açılmıyor.</p>
+          <p>Görsel doğrulama yapamadığım bir bileşen için tek dürüst yol kanıttı, o yüzden kalıcı teste çevrildi:</p>
+          <div class="proof"><pre>  <span class="ok">ok</span>   üç satır için üç dosya sözü üretildi
+  <span class="ok">ok</span>   söz verilen adlar doğru
+  <span class="ok">ok</span>   alt bırakıldı / a.txt bırakıldı / b.txt bırakıldı
+  <span class="ok">ok</span>   klasör alt ağacıyla birlikte geldi</pre></div>
+          <p class="meta"><b>Yer</b> Stash/UI/ArchiveTable.swift <span style="color:var(--accent)">(yeni)</span> · ArchiveDrag.swift kaldırıldı</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">04</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Sürükleme artık sessiz değil</h3>
+          <p>Büyük bir dosyayı arşivden Masaüstü'ne çekmek hiçbir geri bildirim vermiyordu — Finder öylece bekliyordu, iptal de edilemiyordu. Sürükleme artık belgenin mevcut ilerleme sayfasını besliyor; yeni bir pencere türü icat edilmedi.</p>
+          <p>Eşzamanlı sözler sayılıyor: sayfa ilkinde açılıyor, sonuncusu bitince kapanıyor. Ve başka bir işlem sürerken sürükleme başlarsa o işlemin sayfası <strong>çalınmıyor</strong> — aksi halde kullanıcının önüne yanlış şeyi durduran bir İptal düğmesi konmuş olurdu.</p>
+          <p class="meta"><b>Yer</b> ArchiveTable.swift → <code>DragReporter</code> · ArchiveDocument.swift</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">05</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Geçici klasörler tek köke toplandı, parola tespiti metinden kurtuldu</h3>
+          <p>Sürüklemenin ve sarmalayıcı arşivlerin diske çıkardığı her şey tek bir <code>Stash-Scratch/</code> altında toplanıyor ve her açılışta süpürülüyor. Bu klasöre düşen şey <em>çözülmüş</em> kullanıcı verisi olduğu için tek yerde durması önemliydi.</p>
+          <p>Yanlış parola tespiti ise libarchive'ın İngilizce hata metnini aramayı bıraktı, <code>archive_read_has_encrypted_entries()</code> yapısal sinyaline bağlandı. Eskiden 7-Zip'in "Damaged 7-Zip archive" mesajı yanlış parolayı bozuk dosya diye raporluyordu — ve libarchive mesajlarını çevirdiği gün tamamen kırılacaktı.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Planda olmayan ikisi</h2>
+    <p class="section-title">Konuşurken çıkan, ölçülerek karara bağlanan iki özellik</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">06</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>"Dosya adlarını da gizle"</h3>
+          <p>ZIP'in AES-256'sı içeriği şifreler ama dosya adlarını ve boyutlarını parolasız da okunur bırakır — birinin arşivde "maaş-bordrosu.txt" olduğunu görmesine yeter. Bunu düzgün çözen biçim 7-Zip'in şifreli başlığı, ki libarchive onu yazamıyor.</p>
+          <p>Üç yol tartıldı ve maliyetleri kaynak koda bakılarak ölçüldü: 7-Zip ikilisini gömmek (1–2 hafta, imza ve lisans yükü), libarchive'ın yazıcısına şifrelemeyi eklemek (3–6 hafta, kalıcı fork, yüksek uyumsuzluk riski), ya da her şeyi tek bir iç arşive sarıp onu şifrelemek (1 gün). Üçüncüsü seçildi — çünkü arayüz üç durumda da aynı tek anahtar, ileride motor değişse de kutucuk yerinde kalıyor.</p>
+          <p>Bedeli gizlenmedi, kutucuğun altına yazıldı: tar'ın içinde rastgele erişim olmadığı için <strong>o arşivde "içinde gezinme" çalışmaz</strong>. Ve Stash kendi ürettiği sarmalayıcıyı açarken katmanı kendi soyuyor, kullanıcı <code>archive.tar.gz</code> diye bir şey görmüyor.</p>
+          <div class="proof"><pre>PAROLASIZ bakan biri ne görüyor:
+  → archive.tar.gz  <span class="cmt">(tek satır, gerçek adlar yok)</span>
+PAROLAYLA:
+  → veri/maaş-bordrosu.txt
+  → veri/sözleşme.pdf</pre></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">07</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Dil, uygulamanın içinden seçiliyor</h3>
+          <p>macOS'un kendi uygulama başına dil ayarı zaten vardı ve Stash orada görünüyor — ama o ayarı bilen bulur. Bu ürünün hedef kitlesi Türkçe konuşanlar, ve çoğu İngilizce macOS kullanıyor; o kullanıcı gizli listeyi bilmiyorsa arayüzü kendi diline çeviremezdi.</p>
+          <p>Seçim üç yerde: menü çubuğunda, arşiv penceresinin araç çubuğunda ve hoş geldin ekranında. Üçü de tek bir <code>AppLanguage.choose</code> çağırıyor, yani yeniden başlatma uyarısı ve onay işareti asla ayrı düşmez. Üç seçenek var, iki değil: "Sistem dili" ayarı <em>siler</em>, bugünkü dili yazmaz — biri "beni takip et" demek, diğeri bugünkü cevabı dondurmak olurdu.</p>
+          <p>Yeniden başlatma gerekiyor ve bu saklanmadı: Foundation bir paketin dilini açılışta bir kez çözüyor. Mekanizmanın gerçekten çalıştığı, sahte bir uygulama paketi kurularak ölçüldü.</p>
+          <div class="proof"><pre>ayar yokken        → ["tr"]  Tümünü çıkar   <span class="cmt">(sistemi izliyor)</span>
+AppleLanguages=en  → ["en"]  <span class="ok">Extract all</span>
+AppleLanguages=tr  → ["tr"]  Tümünü çıkar</pre></div>
+          <p class="meta"><b>Yer</b> Stash/AppLanguage.swift · Stash/UI/LanguagePicker.swift <span style="color:var(--accent)">(yeni)</span></p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Kapı</h2>
+    <p class="section-title">Ölçümün cevaplayamadığı şeyler</p>
+    <p class="lede">Adım 2'nin kapısı iki cümleydi ve ikisi de gözle doğrulama istiyor. Yapı tarafı kanıtlandı: 127 metnin tamamı çevrili, koda gömülü kalan tek bir Türkçe metin yok, ve her uzun işlemde ilerleme ile iptal var. Ama <strong>kimse uygulamayı açıp bakmadı.</strong></p>
+    <p>Sıkıştırma sayfası özellikle şüpheli: 460×560 puntoya sabitlenmiş, İngilizce metinler Türkçeden uzun, ve yeni eklenen "Dosya adlarını da gizle" anahtarı o sayfayı zaten uzattı. Taşıp taşmadığı üç ayrı yoldan ölçülmeye çalışıldı, hiçbiri cevap veremedi — gruplu bir <code>Form</code>'un doğal yüksekliği yok, kendisine verilen alanı ne olursa olsun dolduruyor. Bu sorunun cevabı ölçümle değil, bakmakla bulunur.</p>
+
+    <div class="checklist">
+      <h3>Gözle bakılacaklar</h3>
+      <ol>
+        <li><strong>Dosya listesi</strong> — başlık satırı, sütun genişlikleri, satır yüksekliği, dolgu renkleri. Bu bileşen baştan yazıldı ve hiç görülmedi; en riskli yer burası.</li>
+        <li><strong>Seçim</strong> — vurgu, Cmd/Shift ile çoklu seçim, seçince araç çubuğundaki düğmelerin aktifleşmesi.</li>
+        <li><strong>Çift tıklama ve sağ tık</strong> — klasör açılıyor, dosya çıkarma sayfası geliyor; menüde iki madde, salt okunur arşivde "Sil" soluk.</li>
+        <li><strong>Üç dosya seçip Masaüstü'ne sürükle</strong> — üç ayrı dosya çıkmalı ve ilerleme sayfası görünmeli.</li>
+        <li><strong>İngilizce sıkıştırma sayfası</strong> — 460×560'a sığıyor mu, yoksa taşıyor mu.</li>
+        <li><strong>Dil menüsü</strong> — küre simgesi araç çubuğunda, onay işareti doğru satırda, ve yeniden başlatmanın gerçekten çalışması. Yeni kopya açılmazsa uygulama kapanır ve elle açmak gerekir.</li>
+        <li><strong>Finder</strong> — bir <code>.rar</code> dosyasına çift tıklama, "Birlikte Aç", sağ tık menüsü.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hâlâ açık</h2>
+    <p class="section-title">Adım 2'yi engellemeyen, ama duran üç şey</p>
+
+    <div class="minor">
+      <div class="minor-item"><span>Çıkarma, ilerleme yüzdesi için arşivi bir kez fazladan baştan sona okuyor — solid 7z ve RAR'da işi ikiye katlıyor.</span><span class="where">Core/ArchiveReader.swift</span></div>
+      <div class="minor-item"><span>Düzenlenen arşiv her zaman "normal" seviyede yeniden sıkıştırılıyor; "en iyi" ile üretilmiş bir arşiv sessizce büyüyor.</span><span class="where">Core/ArchiveWriter.swift</span></div>
+      <div class="minor-item"><span><code>.gitignore</code> hâlâ eski adı (<code>Kese.xcodeproj/</code>) yok sayıyor, dolayısıyla üretilen <code>Stash.xcodeproj</code> depoya giriyor ve her <code>make</code>'te gürültü çıkarıyor.</span><span class="where">.gitignore</span></div>
+      <div class="minor-item"><span>Gerçek <code>.7z</code> şifreleme — 7-Zip ikilisini gömmek. Bilinçli olarak Adım 3 sonrasına bırakıldı: imza hattı kurulmadan başlanırsa imzalama işi iki kez yapılır.</span><span class="where">karar verildi, ertelendi</span></div>
+      <div class="minor-item"><span>Çoklu sürükleme artık gerçek, ama <em>bırakma hedefi</em> tarafı hiç yok: Stash'e dosya sürüklemek yalnızca pencereye bırakmayla çalışıyor, satır üstüne bırakma yok.</span><span class="where">UI/ArchiveTable.swift</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Yol haritası</h2>
+    <p class="section-title">İki adım kapandı, biri kaldı</p>
+
+    <div class="steps">
+
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 1</span>
+          <h3>Hiçbir işlem sessizce yanlış sonuç vermesin</h3>
+          <span class="when">tamamlandı</span>
+        </div>
+        <div class="gate"><b>Kapı — geçildi</b><br>Beş kritik bulgunun beşi kapandı, testler 45'ten 57'ye çıktı.</div>
+      </div>
+
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 2</span>
+          <h3>Türkçe/İngilizce, geri bildirim veren, tamamlanmış bir uygulama</h3>
+          <span class="when">iş bitti · kapı gözlem bekliyor</span>
+        </div>
+        <ul>
+          <li>Yerelleştirme altyapısı ve İngilizce çeviri — 127/127.</li>
+          <li>Arayüz mimarisi ölçülerek doğrulandı; yeniden yazım gerekmedi.</li>
+          <li>Çoklu sürükleme, sürüklemede ilerleme, geçici klasör temizliği, parola tespiti.</li>
+          <li>Fazladan: adları gizleyen şifreli arşiv ve uygulama içi dil seçimi.</li>
+        </ul>
+        <div class="gate"><b>Kapı — yarısı imzalı</b><br>Yapı doğrulandı: 127/127 çeviri, koda gömülü metin yok, her uzun işlemde ilerleme ve iptal · Kalan: yukarıdaki yedi maddelik gözle bakma listesi.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 3</span>
+          <h3>İmzalı, notarize, güncellenebilir dağıtım</h3>
+          <span class="when">sıradaki · ~1–2 hafta · Apple hesabı gerekir</span>
+        </div>
+        <ul>
+          <li>Developer ID → <code>codesign</code> → <code>notarytool</code> → <code>stapler</code>. Bu adım senin Apple kimliğini gerektiriyor.</li>
+          <li>DMG paketi, güncelleme kanalı, sürüm etiketleme.</li>
+          <li>GitHub Actions: her push'ta derleme, çekirdek testleri, model testleri ve çeviri denetimi.</li>
+          <li>Gizlilik politikası, ekran görüntüleri, mağaza metinleri.</li>
+          <li>Karar: App Store mu, doğrudan dağıtım mı?</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Temiz bir Mac'te indirilen DMG uyarısız açılıyor · Finder eklentisi kurulumdan sonra kendiliğinden görünüyor.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="colophon">
+    <p><strong>Doğrulama yöntemi.</strong> Test paketi 67 çekirdek kontrolüne ek olarak 18 model kontrolü kazandı; ikincisi yeni bir hedef, çünkü sarmalayıcıyı şeffaf açma ve çoklu sürükleme <code>Core/</code>'un erişemediği katmanda yaşıyor. Çeviri bütünlüğü <code>scripts/check-localization.sh</code> ile iki yönlü denetleniyor: kataloğda karşılığı olmayan metinler ve koda gömülü kalmış Türkçe metinler. Bu denetim yazıldığı turda üç kez devreye girdi ve her seferinde gerçek bir eksik yakaladı. Araç çubuğu, sheet'ler, dil değişimi ve dosya sözleri çalışan pencereler üzerinde ölçüldü; görünüşün kendisi ölçülemedi ve bu raporda açıkça beklemede duruyor.</p>
+  </div>
+
+</div>

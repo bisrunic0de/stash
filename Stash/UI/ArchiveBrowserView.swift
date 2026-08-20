@@ -114,59 +114,17 @@ struct ArchiveBrowserView: View {
     }
 
     private var fileTable: some View {
-        Table(rows, selection: $document.selection) {
-            TableColumn("Ad") { node in
-                HStack(spacing: 6) {
-                    Image(systemName: icon(for: node))
-                        .foregroundStyle(node.isDirectory ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    Text(searchText.isEmpty ? node.name : node.path)
-                        .lineLimit(1)
-                    if node.isEncrypted {
-                        Image(systemName: "lock.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .onDrag {
-                    ArchiveDrag.itemProvider(for: node,
-                                             archiveURL: document.url,
-                                             password: document.password)
-                }
-            }
-            .width(min: 220, ideal: 320)
-
-            TableColumn("Boyut") { node in
-                Text(node.isDirectory && node.size == 0 ? "—" : Format.size(node.size))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .width(90)
-
-            TableColumn("Değiştirilme") { node in
-                Text(Format.date(node.modificationDate))
-                    .foregroundStyle(.secondary)
-            }
-            .width(150)
-
-            TableColumn("Tür") { node in
-                Text(node.isDirectory ? "Klasör" : (node.name as NSString).pathExtension.uppercased())
-                    .foregroundStyle(.secondary)
-            }
-            .width(80)
-        }
-        .contextMenu(forSelectionType: ArchiveNode.ID.self) { _ in
-            Button("Seçileni çıkar…") { extract(onlySelection: true) }
-            Button("Sil", role: .destructive) { perform { try await document.removeSelection() } }
-        } primaryAction: { ids in
-            guard let id = ids.first,
-                  let node = rows.first(where: { $0.id == id }) else { return }
-            if node.isDirectory {
-                document.open(node)
-            } else {
-                extract(onlySelection: true)
-            }
-        }
-        .searchable(text: $searchText, prompt: "Arşiv içinde ara")
+        ArchiveTable(nodes: rows,
+                     selection: $document.selection,
+                     showsFullPath: !searchText.isEmpty,
+                     archiveURL: document.contentURL,
+                     password: document.contentPassword,
+                     canEdit: document.canEdit,
+                     onOpen: { document.open($0) },
+                     onExtract: { extract(onlySelection: true) },
+                     onDelete: { perform { try await document.removeSelection() } },
+                     dragReporter: DragReporter(document: document))
+            .searchable(text: $searchText, prompt: "Arşiv içinde ara")
     }
 
     private var statusBar: some View {
@@ -182,6 +140,9 @@ struct ArchiveBrowserView: View {
                 Text(listing.formatName)
                 if listing.isEncrypted {
                     Label("Şifreli", systemImage: "lock.fill")
+                }
+                if document.isWrapped {
+                    Label("Adlar gizli", systemImage: "eye.slash.fill")
                 }
             }
         }
@@ -217,13 +178,14 @@ struct ArchiveBrowserView: View {
                 Label("Ekle", systemImage: "plus")
             }
             .help("Arşive dosya ekle")
+            .disabled(!document.canEdit)
 
             Button {
                 perform { try await document.removeSelection() }
             } label: {
                 Label("Sil", systemImage: "trash")
             }
-            .disabled(document.selection.isEmpty)
+            .disabled(document.selection.isEmpty || !document.canEdit)
 
             Button {
                 perform { try await document.testIntegrity() }
@@ -231,6 +193,10 @@ struct ArchiveBrowserView: View {
                 Label("Doğrula", systemImage: "checkmark.seal")
             }
             .help("Her dosyayı açarak arşivin bozuk olup olmadığını sınar")
+        }
+
+        ToolbarItem(placement: .primaryAction) {
+            LanguagePicker()
         }
     }
 
@@ -256,10 +222,6 @@ struct ArchiveBrowserView: View {
         try? document.url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
     }
 
-    private func icon(for node: ArchiveNode) -> String {
-        node.isDirectory ? "folder.fill" : "doc"
-    }
-
     private var subtitle: String {
         guard let listing = document.listing else { return "" }
         return "\(listing.fileCount) dosya · \(Format.size(listing.totalUncompressedSize))"
@@ -272,8 +234,8 @@ struct ArchiveBrowserView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Çıkar"
-        panel.message = "Dosyaların çıkarılacağı klasörü seçin"
+        panel.prompt = String(localized: "Çıkar")
+        panel.message = String(localized: "Dosyaların çıkarılacağı klasörü seçin")
         panel.directoryURL = document.url.deletingLastPathComponent()
 
         guard panel.runModal() == .OK, let destination = panel.url else { return }
@@ -293,7 +255,7 @@ struct ArchiveBrowserView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Ekle"
+        panel.prompt = String(localized: "Ekle")
 
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         perform { try await document.addFiles(panel.urls) }

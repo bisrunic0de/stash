@@ -10,6 +10,12 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 24) {
+            HStack {
+                Spacer()
+                LanguagePicker()
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+            }
             VStack(spacing: 8) {
                 Image(systemName: "shippingbox.fill")
                     .font(.system(size: 56))
@@ -64,7 +70,7 @@ struct WelcomeView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Aç"
+        panel.prompt = String(localized: "Aç")
         if panel.runModal() == .OK { onOpenArchive(panel.urls) }
     }
 
@@ -73,7 +79,7 @@ struct WelcomeView: View {
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
-        panel.prompt = "Seç"
+        panel.prompt = String(localized: "Seç")
         if panel.runModal() == .OK, !panel.urls.isEmpty { onCompress(panel.urls) }
     }
 
