@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 40
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # xz, zstd, lz4 ve libarchive kaynaktan derleniyor; bu birkaç dakika
       # sürüyor ve yalnızca derleme betiği değiştiğinde yeniden gerekiyor.
@@ -79,4 +79,22 @@ jobs:
           count=$(printf '%s\n' "$out" | grep -c "warning:")
           echo "swiftc: $(xcrun swiftc --version | head -1)"
           echo "eşzamanlılık uyarısı: $count"
+
+          # Koşu özetine de yaz: adım loglarını açmadan, koşunun ana sayfasında
+          # görünür. Uyarı listesi derleyiciye göre değiştiği için bakması kolay
+          # olmalı, yoksa kimse bakmaz.
+          {
+            echo "## Eşzamanlılık denetimi"
+            echo
+            echo "\`$(xcrun swiftc --version | head -1)\`"
+            echo
+            echo "**Uyarı sayısı: $count**"
+            if [ "$count" -gt 0 ]; then
+              echo
+              echo '```'
+              printf '%s\n' "$out" | grep "warning:" | sed 's|.*/Stash/|Stash/|' | sort -u
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
           printf '%s\n' "$out" | grep "warning:" | sed 's|.*/Stash/|Stash/|' | sort -u
