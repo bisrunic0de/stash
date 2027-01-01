@@ -24,6 +24,20 @@ if [ ! -d "$APP" ]; then
   exit 1
 fi
 
+# Dağıtılan paket her iki mimaride olmalı. Bu denetim olmadan, -destination
+# unutulmuş bir derleme sessizce arm64-only bir DMG üretir ve hatayı ancak Intel
+# Mac'i olan bir kullanıcı bildirir.
+ARCHS_FOUND="$(lipo -archs "$APP/Contents/MacOS/Stash" 2>/dev/null || echo "?")"
+for want in arm64 x86_64; do
+  case " $ARCHS_FOUND " in
+    *" $want "*) ;;
+    *) echo "HATA: uygulamada $want yok (bulunan: $ARCHS_FOUND)" >&2
+       echo "      make build CONFIGURATION=Release ile yeniden derleyin." >&2
+       exit 1 ;;
+  esac
+done
+echo "==> mimariler: $ARCHS_FOUND"
+
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
 OUT="$ROOT/dist"
 DMG="$OUT/Stash-$VERSION.dmg"
@@ -82,17 +96,19 @@ fi
 echo
 echo "==> hazır: $DMG ($(du -h "$DMG" | cut -f1))"
 
-# --- what is left -------------------------------------------------------------
+# --- dağıtım notu -------------------------------------------------------------
 
 if [ -z "$SIGN_IDENTITY" ]; then
   cat <<'NOTE'
 
-Bu DMG imzasız. Dağıtıma hazır hale gelmesi için Apple Developer üyeliği ve
-sırasıyla şunlar gerekiyor:
+Bu DMG imzasız ve dağıtılacak hâli bu. Apple Developer üyeliği alınmadığı için
+imza ve notarization yok; bunun kullanıcıya maliyeti ilk açılışta tek seferlik
+bir adım:
+
+  Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç"
+
+README bu adımı anlatıyor. Üyelik sonradan alınırsa imzalama hattı hazır:
 
   SIGN_IDENTITY="Developer ID Application: ... (TEAMID)" ./scripts/make-dmg.sh
-  xcrun notarytool submit dist/Stash-<sürüm>.dmg \
-      --keychain-profile stash-notary --wait
-  xcrun stapler staple dist/Stash-<sürüm>.dmg
 NOTE
 fi

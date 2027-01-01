@@ -1,0 +1,88 @@
+# Etiket atıldığında dağıtım paketini üretip GitHub sürümüne ekler.
+#
+# Paket imzasız: Apple Developer üyeliği yok. Bu bir eksiklik değil, verilmiş
+# bir karar — kullanıcı ilk açılışta Gizlilik ve Güvenlik'ten bir kez izin
+# veriyor, karşılığında kaynağın tamamı açık. Ayrıntısı README'de.
+name: Sürüm
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Etiket (örn. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      # Gömülü kitaplıklar her iki mimaride derleniyor; bu birkaç dakika sürer,
+      # o yüzden sürüm numarasından bağımsız olarak önbelleğe alınıyor.
+      - name: Gömülü kitaplık önbelleği
+        id: vendor
+        uses: actions/cache@v4
+        with:
+          path: Vendor
+          key: vendor-universal-${{ runner.os }}-${{ hashFiles('scripts/build-libarchive.sh') }}
+
+      - name: Gömülü kitaplıkları derle
+        if: steps.vendor.outputs.cache-hit != 'true'
+        run: ./scripts/build-libarchive.sh
+
+      - name: xcodegen
+        run: brew install xcodegen
+
+      - name: Paketle
+        run: make dmg
+
+      # Paketin gerçekten iki mimaride olduğunu burada bir kez daha doğruluyoruz:
+      # make-dmg.sh zaten denetliyor, ama yayınlanan dosya için iz bırakmak iyi.
+      - name: Paketi doğrula
+        run: |
+          hdiutil attach dist/*.dmg -mountpoint /Volumes/StashCheck -nobrowse -quiet
+          echo "Mimariler: $(lipo -archs /Volumes/StashCheck/Stash.app/Contents/MacOS/Stash)"
+          echo "Sürüm: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+            /Volumes/StashCheck/Stash.app/Contents/Info.plist)"
+          echo "Diller: $(ls /Volumes/StashCheck/Stash.app/Contents/Resources | grep lproj | tr '\n' ' ')"
+          hdiutil detach /Volumes/StashCheck -quiet
+
+      - name: Sağlama toplamı
+        run: |
+          cd dist
+          shasum -a 256 *.dmg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Sürümü yayınla
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: |
+            dist/*.dmg
+            dist/SHA256SUMS.txt
+          body: |
+            ## Kurulum
+
+            `Stash-*.dmg` dosyasını indirin, açın, **Stash**'i `Applications`
+            klasörüne sürükleyin.
+
+            **İlk açılışta bir adım var.** Stash imzasız dağıtılıyor, o yüzden
+            macOS ilk açılışta engelliyor:
+
+            1. Stash'i açmayı deneyin, uyarıda **Tamam**'a basın.
+            2. **Sistem Ayarları → Gizlilik ve Güvenlik**'i açın, aşağı kaydırın.
+            3. **Yine de Aç** düğmesine basıp onaylayın.
+
+            Bir kez yapılır. Finder sağ tık menüsü için **Sistem Ayarları →
+            Genel → Giriş Öğeleri ve Uzantılar → Finder uzantıları** altında
+            Stash'i işaretleyin.
+
+            **Gereksinim:** macOS 14 veya üstü, Apple Silicon veya Intel.
+
+            İndirdiğiniz dosyayı doğrulamak için `SHA256SUMS.txt` ekli.

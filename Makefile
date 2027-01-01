@@ -34,9 +34,18 @@ project: Stash.xcodeproj
 Stash.xcodeproj: project.yml
 	xcodegen generate
 
+# -destination olmadan xcodebuild "My Mac"i seçiyor ve o hedef arm64'e sabit:
+# ARCHS ne derse desin tek mimari derleniyor. Genel hedef ayarın dediğini
+# yaptırıyor — Intel desteği buna bağlı.
+#
+# Yalnızca Release'de: dağıtılan paket evrensel olmalı, ama geliştirme
+# döngüsünde iki mimari derlemek süreyi boşuna ikiye katlar.
+DESTINATION_Release := -destination generic/platform=macOS
+DESTINATION := $(DESTINATION_$(CONFIGURATION))
+
 build: project
 	xcodebuild -project Stash.xcodeproj -scheme Stash -configuration $(CONFIGURATION) \
-		-derivedDataPath "$(DERIVED)" build
+		$(DESTINATION) -derivedDataPath "$(DERIVED)" build
 
 run: build
 	open "$(APP)"

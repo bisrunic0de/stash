@@ -73,7 +73,10 @@ olur, baştan bilirse tercih olur.
 
 ### Sistem gereksinimi
 
-macOS 14.0 (Sonoma) veya üstü · Apple Silicon
+macOS 14.0 (Sonoma) veya üstü · Apple Silicon ve Intel (evrensel ikili)
+
+Uygulama imzasız dağıtılıyor: ilk açılışta Sistem Ayarları → Gizlilik ve
+Güvenlik'ten bir kez izin vermek gerekiyor. Tek seferlik.
 
 ### Anahtar kelimeler
 
@@ -145,7 +148,10 @@ knows upfront makes a choice.
 
 ### System requirement
 
-macOS 14.0 (Sonoma) or later · Apple Silicon
+macOS 14.0 (Sonoma) or later · Apple Silicon and Intel (universal binary)
+
+The app ships unsigned: the first launch needs a one-time approval in System
+Settings → Privacy & Security. Once only.
 
 ### Keywords
 

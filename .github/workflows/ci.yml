@@ -29,7 +29,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Vendor
-          key: vendor-${{ runner.os }}-${{ hashFiles('scripts/build-libarchive.sh') }}
+          key: vendor-universal-${{ runner.os }}-${{ hashFiles('scripts/build-libarchive.sh') }}
 
       - name: xcodegen kur
         run: brew install xcodegen

@@ -26,7 +26,45 @@ Arayüz Türkçe ve İngilizce; dili uygulamanın içinden değiştirebilirsiniz
 
 ## Kurulum
 
-Henüz yayınlanmış bir sürüm yok. Kaynaktan derlemek için:
+**Gereksinim:** macOS 14 (Sonoma) veya üstü. Evrensel ikili — hem Apple Silicon
+hem Intel Mac'lerde çalışır.
+
+[Releases sayfasından](../../releases/latest) `Stash-<sürüm>.dmg` dosyasını
+indirin, açın, **Stash**'i `Applications` klasörüne sürükleyin.
+
+### İlk açılışta bir adım daha var
+
+Stash **imzasız** dağıtılıyor (nedeni aşağıda). macOS imzasız uygulamaları ilk
+açılışta engeller, o yüzden bir kez şunu yapmanız gerekiyor:
+
+1. Stash'i açmayı deneyin — macOS "Apple tarafından doğrulanamadı" diyip
+   engelleyecek. **Tamam**'a basın.
+2. **Sistem Ayarları → Gizlilik ve Güvenlik**'i açın, aşağı kaydırın.
+3. "Stash engellendi" satırının yanındaki **Yine de Aç** düğmesine basın,
+   parolanız veya Touch ID ile onaylayın.
+
+Bu bir kez yapılır; sonraki açılışlarda sormaz.
+
+> Eski yöntem olan "sağ tık → Aç" macOS 15'ten itibaren kaldırıldı. Sistem
+> Ayarları'ndan geçmek artık tek yol.
+
+### Finder sağ tık menüsü
+
+Kurulumdan sonra **Sistem Ayarları → Genel → Giriş Öğeleri ve Uzantılar →
+Finder uzantıları** altında **Stash**'i işaretleyin. Ondan sonra Finder'da bir
+arşive veya dosyalara sağ tıkladığınızda Stash menüsü çıkar.
+
+### İmza neden yok?
+
+Apple'ın imza ve notarization hizmeti yılda 99 dolarlık Developer Program
+üyeliğine bağlı ve Stash ücretsiz bir program. Üyelik yerine kaynağın tamamı
+burada: indirdiğiniz ikiliye güvenmek zorunda değilsiniz, kodu okuyabilir ve
+kendiniz derleyebilirsiniz.
+
+### Kaynaktan derlemek
+
+Kendi derlediğiniz uygulama karantinaya girmez, yani yukarıdaki Gatekeeper
+adımına hiç gerek kalmaz:
 
 ```bash
 brew install xcodegen
@@ -34,8 +72,8 @@ make
 make run
 ```
 
-İlk `make` birkaç dakika sürer: xz, zstd, lz4 ve libarchive kaynaktan statik
-derlenir. Sonraki derlemeler bunları yeniden kullanır.
+İlk `make` birkaç dakika sürer: xz, zstd, lz4 ve libarchive her iki mimari için
+kaynaktan statik derlenir. Sonraki derlemeler bunları yeniden kullanır.
 
 ## RAR neden oluşturulamıyor?
 
@@ -151,10 +189,14 @@ derleyemediği için her şey boşluksuz geçici bir dizinde derlenip kopyalanı
 
 ## Dağıtım
 
-Doğrudan indirme hedefleniyor (Developer ID + notarization), App Store değil:
-Stash'in geniş dosya erişimi ve Finder eklentisi sandbox'a sokulmayı
-gerektirirdi. Uygulama sandbox'sız, hardened runtime açık ve hiçbir hardened
+Doğrudan indirme, App Store değil: Stash'in geniş dosya erişimi ve Finder
+eklentisi sandbox'a sokulmayı gerektirirdi, ki bu programın yaptığı işle
+bağdaşmıyor. Uygulama sandbox'sız, hardened runtime açık ve hiçbir hardened
 runtime istisnası kullanmıyor.
+
+İmza ve notarization yok, çünkü ikisi de ücretli Apple Developer üyeliğine
+bağlı. Bunun kullanıcıya maliyeti ilk açılışta tek seferlik bir Gatekeeper
+adımı; karşılığında kaynağın tamamı açık ve paket kendiniz derlenebiliyor.
 
 libarchive BSD-2-Clause lisanslı ve RAR okuyucuları bağımsız yazılmış, yani
 lisans açısından engel yok.

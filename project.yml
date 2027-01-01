@@ -10,11 +10,17 @@ options:
   minimumXcodeGenVersion: "2.38"
 
 settings:
+  configs:
+    # Geliştirirken yalnızca bu makinenin mimarisi; dağıtım paketi her ikisi.
+    Debug:
+      ONLY_ACTIVE_ARCH: YES
+    Release:
+      ONLY_ACTIVE_ARCH: NO
   base:
     # Swift 6's strict concurrency checking is opt-in here; the code is written
     # to satisfy it, but staying on language mode 5 keeps the first build clean.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
@@ -23,6 +29,10 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
     SWIFT_STRICT_CONCURRENCY: minimal
+    # Stash indiriliyor, geliştirici tarafından kurulmuyor: macOS 14 hâlâ Intel
+    # Mac'lerde çalışıyor ve yalnızca arm64 bir paket orada açılmıyor bile.
+    # Gömülü kitaplıklar da iki mimaride derlenip birleştiriliyor.
+    ARCHS: arm64 x86_64
     # Emits .stringsdata for every localizable literal, which is what fills the
     # String Catalog.
     SWIFT_EMIT_LOC_STRINGS: YES
