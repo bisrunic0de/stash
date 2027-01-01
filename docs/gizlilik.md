@@ -1,6 +1,6 @@
 # Gizlilik Politikası — Stash
 
-**Son güncelleme:** 1 Ocak 2027 · Sürüm 1.0
+**Son güncelleme:** 1 Ocak 2027 · Sürüm 1.1
 
 ## Kısası
 
@@ -131,7 +131,7 @@ kendiniz derleyebilirsiniz.
 
 # Privacy Policy — Stash
 
-**Last updated:** 1 January 2027 · Version 1.0
+**Last updated:** 1 January 2027 · Version 1.1
 
 ## Short version
 

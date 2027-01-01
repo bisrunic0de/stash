@@ -20,7 +20,7 @@ settings:
     # Swift 6's strict concurrency checking is opt-in here; the code is written
     # to satisfy it, but staying on language mode 5 keeps the first build clean.
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.0.1"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
