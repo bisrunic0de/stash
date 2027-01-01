@@ -51,8 +51,13 @@ struct ArchiveBrowserView: View {
         } message: {
             Text(errorMessage ?? "")
         }
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-            handleDrop(providers)
+        // `dropDestination` rather than `onDrop` + NSItemProvider: the provider
+        // API hands back `any NSSecureCoding` across an isolation boundary, which
+        // is a warning today and an error in the Swift 6 language mode. This one
+        // is typed, and URL is Sendable.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard !urls.isEmpty else { return false }
+            perform { try await document.addFiles(urls) }
             return true
         }
     }
@@ -253,20 +258,6 @@ struct ArchiveBrowserView: View {
 
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         perform { try await document.addFiles(panel.urls) }
-    }
-
-    private func handleDrop(_ providers: [NSItemProvider]) {
-        Task {
-            var urls: [URL] = []
-            for provider in providers {
-                if let url = try? await provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? Data,
-                   let resolved = URL(dataRepresentation: url, relativeTo: nil) {
-                    urls.append(resolved)
-                }
-            }
-            guard !urls.isEmpty else { return }
-            perform { try await document.addFiles(urls) }
-        }
     }
 
     /// Runs an async document operation, surfacing failures in an alert.

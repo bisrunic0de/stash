@@ -36,7 +36,10 @@ struct WelcomeView: View {
         }
         .padding(40)
         .frame(minWidth: 520, minHeight: 460)
-        .onDrop(of: [.fileURL], isTargeted: $isTargeted, perform: handleDrop)
+        .dropDestination(for: URL.self) { urls, _ in
+            handleDrop(urls)
+            return true
+        } isTargeted: { isTargeted = $0 }
     }
 
     private var dropZone: some View {
@@ -84,23 +87,17 @@ struct WelcomeView: View {
     }
 
     /// Archives open; everything else becomes the input to a new archive.
-    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        Task { @MainActor in
-            var urls: [URL] = []
-            for provider in providers {
-                guard let data = try? await provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? Data,
-                      let url = URL(dataRepresentation: data, relativeTo: nil) else { continue }
-                urls.append(url)
-            }
-            guard !urls.isEmpty else { return }
-
-            let archives = urls.filter(ArchiveDetection.isArchive)
-            if archives.count == urls.count {
-                onOpenArchive(archives)
-            } else {
-                onCompress(urls)
-            }
+    ///
+    /// Typed drops rather than `NSItemProvider`: the provider API returns
+    /// `any NSSecureCoding`, which is not Sendable and therefore cannot cross an
+    /// isolation boundary without a warning that becomes an error under Swift 6.
+    private func handleDrop(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let archives = urls.filter(ArchiveDetection.isArchive)
+        if archives.count == urls.count {
+            onOpenArchive(archives)
+        } else {
+            onCompress(urls)
         }
-        return true
     }
 }

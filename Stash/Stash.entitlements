@@ -2,12 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Sandbox stays off for the development build so the app can read and write
-	     wherever the user drops files. Turning it on is a one-line change plus
-	     security-scoped bookmarks; see README before submitting to the App Store. -->
+	<!-- Sandbox kapalı: Stash kullanıcının gösterdiği her yerdeki arşivi açıp
+	     yanına çıkarabilmeli, ve Finder eklentisi ana uygulamayı başlatabilmeli.
+	     Doğrudan dağıtım (Developer ID) bunu gerektirmiyor; App Store'a
+	     gidilecek olursa sandbox açılıp security-scoped bookmark eklenmeli.
+
+	     Burada başka hiçbir anahtar yok ve olmamalı. Daha önce
+	     com.apple.security.files.user-selected.read-write duruyordu: o yetki
+	     yalnızca sandbox altında bir şey ifade eder, sandbox'sız bir uygulamada
+	     hiçbir etkisi yoktur — okuyana yanlış izlenim vermekten başka.
+
+	     Hardened runtime açık ve hiçbir istisnaya ihtiyaç yok: JIT yok, imzasız
+	     bellek yok, dışarıdan kitaplık yüklenmiyor. -->
 	<key>com.apple.security.app-sandbox</key>
 	<false/>
-	<key>com.apple.security.files.user-selected.read-write</key>
-	<true/>
 </dict>
 </plist>

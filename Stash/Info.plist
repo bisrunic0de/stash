@@ -25,6 +25,21 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 
+	<!-- Sandbox'sız bir uygulama bile Masaüstü, Belgeler, İndirilenler ve takılı
+	     diskler için kullanıcıdan izin almak zorunda. Bu metinler olmadan macOS
+	     izni yine sorar ama kutuda neden sorduğuna dair tek kelime olmaz.
+	     İngilizce karşılıkları Resources/InfoPlist.xcstrings içinde. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Masaüstünüzdeki arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Belgelerinizdeki arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>İndirdiğiniz arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Takılı disklerdeki arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Ağ sürücülerindeki arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
+
 	<!-- Declared explicitly rather than left for macOS to infer from the .lproj
 	     folders, so Stash reliably appears in System Settings › General ›
 	     Language & Region › Applications, where a user can pin one app to one

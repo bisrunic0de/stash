@@ -42,6 +42,15 @@ if [ -n "$SIGN_IDENTITY" ]; then
     --entitlements "$ROOT/Stash/Stash.entitlements" \
     --sign "$SIGN_IDENTITY" "$APP"
   codesign --verify --deep --strict --verbose=2 "$APP"
+
+  # Xcode, yerel imzalarda hata ayıklayıcının bağlanmasına izin veren
+  # get-task-allow yetkisini ekler. Notarization bunu taşıyan paketi reddeder.
+  # Yeniden imzalama onu düşürüyor, ama buna güvenmek yerine denetliyoruz.
+  if codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q "get-task-allow"; then
+    echo "HATA: imzalı pakette get-task-allow var; notarization bunu reddeder." >&2
+    exit 1
+  fi
+  echo "    get-task-allow yok ✓"
 else
   echo "==> imza kimliği verilmedi, ad-hoc imzayla devam ediliyor"
   echo "    (Gatekeeper uyarı verecek; yerleşimi sınamak için yeterli)"
