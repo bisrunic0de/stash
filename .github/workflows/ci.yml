@@ -1,0 +1,75 @@
+name: CI
+
+# Her push ve pull request'te: derle, iki test paketini ve çeviri denetimini koş.
+# Derleme çıktısı bilerek projenin dışında (Makefile'daki DERIVED), çünkü
+# geliştirme makinesinde proje bir bulut eşitleme klasöründe duruyor.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # xz, zstd, lz4 ve libarchive kaynaktan derleniyor; bu birkaç dakika
+      # sürüyor ve yalnızca derleme betiği değiştiğinde yeniden gerekiyor.
+      - name: Vendored kitaplıkları önbellekten al
+        id: vendor-cache
+        uses: actions/cache@v4
+        with:
+          path: Vendor
+          key: vendor-${{ runner.os }}-${{ hashFiles('scripts/build-libarchive.sh') }}
+
+      - name: xcodegen kur
+        run: brew install xcodegen
+
+      - name: Kitaplıkları derle
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-libarchive.sh
+
+      - name: Dağıtım hedeflerini doğrula
+        run: |
+          # Önbellekten gelmiş olsa bile denetlenir: yanlış hedefle derlenmiş bir
+          # kitaplık yalnızca başka birinin eski Mac'inde ortaya çıkar.
+          fail=0
+          for lib in Vendor/libarchive/lib/*.a; do
+            minos="$(otool -l "$lib" | grep -A3 LC_BUILD_VERSION | grep -m1 minos | awk '{print $2}')"
+            if [ "$minos" = "14.0" ]; then
+              echo "  ✓ $(basename "$lib") → $minos"
+            else
+              echo "  ✗ $(basename "$lib") → ${minos:-bilinmiyor}"
+              fail=1
+            fi
+          done
+          exit $fail
+
+      - name: Projeyi üret ve derle
+        run: make project build
+
+      - name: Testler
+        run: ./scripts/run-tests.sh
+
+      - name: Çeviri bütünlüğü
+        run: ./scripts/check-localization.sh
+
+      - name: Eşzamanlılık denetimi
+        run: |
+          # Swift 6 dil kipine geçişin önünü tıkayan uyarılar burada birikmesin.
+          count=$(xcrun swiftc -typecheck -strict-concurrency=complete -swift-version 5 \
+            -import-objc-header Stash/Stash-Bridging-Header.h \
+            -I Vendor/libarchive/include \
+            Stash/AppDelegate.swift Stash/AppLanguage.swift Stash/WindowManager.swift \
+            Stash/Core/*.swift Stash/Model/*.swift Stash/UI/*.swift 2>&1 | grep -c "warning:" || true)
+          echo "eşzamanlılık uyarısı: $count"
+          [ "$count" -eq 0 ]

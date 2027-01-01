@@ -5,3 +5,4 @@ Vendor/.build/
 Stash.xcodeproj/
 .DS_Store
 xcuserdata/
+dist/

@@ -1,4 +1,4 @@
-.PHONY: all deps libarchive project build run test l10n clean
+.PHONY: all deps libarchive project build run test l10n dmg clean
 
 # Derleme çıktısı bilerek projenin dışında.
 #
@@ -13,7 +13,11 @@
 DERIVED ?= $(HOME)/Library/Developer/Xcode/DerivedData/Stash
 export DERIVED
 
-APP := $(DERIVED)/Build/Products/Debug/Stash.app
+# Debug geliştirme için; dağıtım paketi Release ile kuruluyor.
+CONFIGURATION ?= Debug
+export CONFIGURATION
+
+APP := $(DERIVED)/Build/Products/$(CONFIGURATION)/Stash.app
 
 all: deps libarchive project build
 
@@ -30,8 +34,8 @@ project: Stash.xcodeproj
 Stash.xcodeproj: project.yml
 	xcodegen generate
 
-build:
-	xcodebuild -project Stash.xcodeproj -scheme Stash -configuration Debug \
+build: project
+	xcodebuild -project Stash.xcodeproj -scheme Stash -configuration $(CONFIGURATION) \
 		-derivedDataPath "$(DERIVED)" build
 
 run: build
@@ -44,5 +48,10 @@ test: libarchive
 l10n:
 	./scripts/check-localization.sh
 
+# Doğrudan indirme paketi. İmzasız çalışır; imza için SIGN_IDENTITY verin.
+dmg:
+	$(MAKE) build CONFIGURATION=Release
+	CONFIGURATION=Release ./scripts/make-dmg.sh
+
 clean:
-	rm -rf "$(DERIVED)" Stash.xcodeproj Vendor/libarchive Vendor/.build
+	rm -rf "$(DERIVED)" Stash.xcodeproj Vendor/libarchive Vendor/.build dist
