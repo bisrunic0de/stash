@@ -198,7 +198,9 @@ echo
 echo "Dağıtım hedefi denetimi (beklenen $DEPLOYMENT_TARGET):"
 mismatch=0
 for lib in "$VENDOR/lib/"*.a; do
-  minos="$(otool -l "$lib" | grep -A3 LC_BUILD_VERSION | grep -m1 minos | awk '{print $2}')"
+  # `|| true`: pipefail açıkken eşleşmeyen bir grep tüm betiği öldürürdü ve
+  # "minos okunamadı" durumu, uyumsuzluk kadar açıkça raporlanmalı.
+  minos="$(otool -l "$lib" | grep -A3 LC_BUILD_VERSION | grep -m1 minos | awk '{print $2}' || true)"
   if [ "$minos" = "$DEPLOYMENT_TARGET" ]; then
     echo "  ✓ $(basename "$lib") → $minos"
   else
