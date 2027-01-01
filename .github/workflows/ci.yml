@@ -65,11 +65,14 @@ jobs:
 
       - name: Eşzamanlılık denetimi
         run: |
-          # Bilgilendirme, kapı değil. Uyarı sayısı derleyici sürümüne bağlı:
-          # geliştirme makinesinde sıfır olan sayı bu çalıştırıcıda sekiz çıktı,
-          # yani makineler arası bir eşik anlamlı değil. Listeyi basıyoruz ki
-          # hangi uyarıların yalnızca burada göründüğü görülebilsin; gerçek
-          # olanlar düzeltilip kapı o zaman geri konabilir.
+          # Kapı yeniden açık. İlk denemede eşiği temel çizgiyi bilmeden
+          # koymuştum ve çalıştırıcıdaki sekiz uyarı işi düşürdü; o sekizin hepsi
+          # gerçekti (NSItemProvider'ın Sendable olmayan sonucu) ve düzeltildi.
+          # Temel çizgi artık sıfır ve sıfır kalmalı.
+          #
+          # Bir çalıştırıcı yükseltmesi yeni uyarı getirirse bu adım kırmızıya
+          # döner: koşu özetindeki listeye bakıp ya düzeltin ya da eşiği bilerek
+          # yükseltin. Sessizce biriktirmemek bütün mesele.
           set +e
           out=$(xcrun swiftc -typecheck -strict-concurrency=complete -swift-version 5 \
             -import-objc-header Stash/Stash-Bridging-Header.h \
@@ -98,3 +101,4 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           printf '%s\n' "$out" | grep "warning:" | sed 's|.*/Stash/|Stash/|' | sort -u
+          [ "$count" -eq 0 ]
