@@ -113,7 +113,7 @@ enum ArchiveReader {
                         paths: Set<String>? = nil,
                         to destination: URL,
                         password: String? = nil,
-                        onConflict: ((URL) -> ConflictResolution)? = nil,
+                        onConflict: (@Sendable (URL) -> ConflictResolution)? = nil,
                         cancellation: ArchiveCancellation? = nil,
                         progress: ((ArchiveProgress) -> Void)? = nil) throws -> Int {
 
@@ -121,14 +121,7 @@ enum ArchiveReader {
         // its selection. Reporting success for it hides the mistake from the user.
         if let paths, paths.isEmpty { throw ArchiveError.emptySelection }
 
-        let totalBytes = (try? list(url: url, password: password))
-            .map { listing -> Int64 in
-                guard let paths else { return listing.totalUncompressedSize }
-                return listing.entries
-                    .filter { matches(path: $0.path, selection: paths) }
-                    .reduce(0) { $0 + $1.size }
-            } ?? 0
-
+        let totalBytes = fileSize(of: url)
         let handle = try openForReading(url: url, password: password)
         defer { archive_read_free(handle) }
 
@@ -157,7 +150,6 @@ enum ArchiveReader {
         let destinationRoot = destination.canonicalFileURL
 
         var extractedCount = 0
-        var writtenBytes: Int64 = 0
         var entry: OpaquePointer?
 
         while true {
@@ -191,7 +183,7 @@ enum ArchiveReader {
             target.path.withCString { archive_entry_set_pathname(entry, $0) }
 
             progress?(ArchiveProgress(currentPath: info.path,
-                                      completedUnits: writtenBytes,
+                                      completedUnits: bytesRead(handle),
                                       totalUnits: totalBytes))
 
             let headerStatus = archive_write_header(writer, entry)
@@ -200,14 +192,13 @@ enum ArchiveReader {
             }
 
             if !info.isDirectory {
-                writtenBytes += try copyData(from: handle,
-                                             to: writer,
-                                             password: password,
-                                             cancellation: cancellation,
-                                             path: info.path,
-                                             written: writtenBytes,
-                                             total: totalBytes,
-                                             progress: progress)
+                try copyData(from: handle,
+                             to: writer,
+                             password: password,
+                             cancellation: cancellation,
+                             path: info.path,
+                             total: totalBytes,
+                             progress: progress)
             }
 
             if archive_write_finish_entry(writer) < ArchiveStatus.warn {
@@ -225,6 +216,7 @@ enum ArchiveReader {
                      password: String? = nil,
                      cancellation: ArchiveCancellation? = nil,
                      progress: ((ArchiveProgress) -> Void)? = nil) throws {
+        let totalBytes = fileSize(of: url)
         let handle = try openForReading(url: url, password: password)
         defer { archive_read_free(handle) }
 
@@ -240,7 +232,9 @@ enum ArchiveReader {
             guard let entry else { break }
 
             let info = makeEntryInfo(entry)
-            progress?(ArchiveProgress(currentPath: info.path, completedUnits: 0, totalUnits: 0))
+            progress?(ArchiveProgress(currentPath: info.path,
+                                      completedUnits: bytesRead(handle),
+                                      totalUnits: totalBytes))
 
             while true {
                 let read = buffer.withUnsafeMutableBytes {
@@ -289,28 +283,25 @@ enum ArchiveReader {
                                  password: String?,
                                  cancellation: ArchiveCancellation?,
                                  path: String,
-                                 written: Int64,
                                  total: Int64,
-                                 progress: ((ArchiveProgress) -> Void)?) throws -> Int64 {
+                                 progress: ((ArchiveProgress) -> Void)?) throws {
         var buffer: UnsafeRawPointer?
         var size = 0
         var offset: Int64 = 0
-        var copied: Int64 = 0
 
         while true {
             if cancellation?.isCancelled == true { throw ArchiveError.cancelled }
 
             let status = archive_read_data_block(reader, &buffer, &size, &offset)
-            if status == ArchiveStatus.eof { return copied }
+            if status == ArchiveStatus.eof { return }
             if status < ArchiveStatus.warn { throw mapFailure(handle: reader, password: password) }
 
             if archive_write_data_block(writer, buffer, size, offset) < ArchiveStatus.warn {
                 throw ArchiveError.writeFailed(ArchiveError.message(writer))
             }
 
-            copied += Int64(size)
             progress?(ArchiveProgress(currentPath: path,
-                                      completedUnits: written + copied,
+                                      completedUnits: bytesRead(reader),
                                       totalUnits: total))
         }
     }
@@ -341,9 +332,19 @@ enum ArchiveReader {
     }
 
     /// True when `path` is one of the selected entries or lives inside a selected folder.
-    private static func matches(path: String, selection: Set<String>) -> Bool {
+    ///
+    /// Walks the path's own ancestors and looks each one up, rather than scanning
+    /// the selection for a prefix. The cost is the depth of one path instead of
+    /// the size of the selection, which matters when a few thousand selected rows
+    /// meet a few hundred thousand entries.
+    static func matches(path: String, selection: Set<String>) -> Bool {
         if selection.contains(path) { return true }
-        return selection.contains { path.hasPrefix($0 + "/") }
+        var index = path.startIndex
+        while let slash = path[index...].firstIndex(of: "/") {
+            if selection.contains(String(path[path.startIndex..<slash])) { return true }
+            index = path.index(after: slash)
+        }
+        return false
     }
 
     /// Resolves an entry path against the destination, refusing anything that escapes it.
@@ -368,6 +369,27 @@ enum ArchiveReader {
             throw ArchiveError.unsafeEntryPath(entryPath)
         }
         return target
+    }
+
+    /// How far through the archive file libarchive has read.
+    ///
+    /// This costs nothing — libarchive already counts the bytes it pulls off disk.
+    /// Progress used to be measured against the total uncompressed size of the
+    /// selected entries, which meant listing the archive first: a second full pass
+    /// before every extraction. On a solid 7z or RAR, "skipping" an entry still
+    /// means decompressing it, so that pass doubled the work. Counting input bytes
+    /// is also more honest for a partial extraction, where the whole archive has
+    /// to be streamed no matter how little of it is wanted.
+    static func bytesRead(_ handle: OpaquePointer) -> Int64 {
+        // Index -1 is the filter closest to the file, so this is compressed bytes.
+        archive_filter_bytes(handle, -1)
+    }
+
+    private static func fileSize(of url: URL) -> Int64 {
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
+            return 0
+        }
+        return Int64(size)
     }
 
     private static func filterNames(_ handle: OpaquePointer) -> [String] {
@@ -396,10 +418,13 @@ enum ArchiveReader {
             || message.contains("encrypted")
             || message.contains("decrypt")
 
-        if hasEncryptedEntries || mentionsCrypto {
-            return (password?.isEmpty ?? true) ? .passwordRequired : .wrongPassword
+        guard hasEncryptedEntries || mentionsCrypto else {
+            return .readFailed(ArchiveError.message(handle))
         }
-        return .readFailed(ArchiveError.message(handle))
+        if password?.isEmpty ?? true { return .passwordRequired }
+        // The message naming the passphrase is the only certain signal; without it
+        // an encrypted archive that fails to read could equally be damaged.
+        return mentionsCrypto ? .wrongPassword : .wrongPasswordOrDamaged
     }
 
     private static func string(_ pointer: UnsafePointer<CChar>?) -> String? {

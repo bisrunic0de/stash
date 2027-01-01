@@ -140,6 +140,7 @@ enum ArchiveWriter {
                     to archiveURL: URL,
                     insideDirectory: String = "",
                     password: String? = nil,
+                    level: CompressionLevel = .maximum,
                     cancellation: ArchiveCancellation? = nil,
                     progress: ((ArchiveProgress) -> Void)? = nil) throws {
 
@@ -154,6 +155,7 @@ enum ArchiveWriter {
 
         try rebuild(archiveURL: archiveURL,
                     password: password,
+                    level: level,
                     cancellation: cancellation,
                     progress: progress,
                     keeping: { !replaced.contains($0) },
@@ -164,22 +166,30 @@ enum ArchiveWriter {
     static func remove(paths: Set<String>,
                        from archiveURL: URL,
                        password: String? = nil,
+                       level: CompressionLevel = .maximum,
                        cancellation: ArchiveCancellation? = nil,
                        progress: ((ArchiveProgress) -> Void)? = nil) throws {
 
         try rebuild(archiveURL: archiveURL,
                     password: password,
+                    level: level,
                     cancellation: cancellation,
                     progress: progress,
-                    keeping: { path in
-                        !paths.contains(path) && !paths.contains(where: { path.hasPrefix($0 + "/") })
-                    },
+                    keeping: { !ArchiveReader.matches(path: $0, selection: paths) },
                     appending: [])
     }
 
     /// Streams an archive into a fresh one, filtering entries and appending new files.
+    ///
+    /// - Parameter level: how hard to compress the rebuilt archive. No format
+    ///   records the level it was written with, so it cannot be recovered — and
+    ///   the old fixed `.normal` quietly inflated every archive that had been
+    ///   made with `.maximum`. Defaulting to the strongest setting means editing
+    ///   an archive can cost time but never costs size, which is the direction a
+    ///   user notices.
     private static func rebuild(archiveURL: URL,
                                 password: String?,
+                                level: CompressionLevel,
                                 cancellation: ArchiveCancellation?,
                                 progress: ((ArchiveProgress) -> Void)?,
                                 keeping shouldKeep: (String) -> Bool,
@@ -187,20 +197,6 @@ enum ArchiveWriter {
 
         guard let format = detectWritableFormat(for: archiveURL) else {
             throw ArchiveError.unsupportedFormat(archiveURL.pathExtension.uppercased())
-        }
-
-        // Rebuilding writes a brand-new archive, so an encrypted source whose format
-        // we cannot encrypt would come back out in the clear. Editing an encrypted
-        // 7z is the case that matters: Stash reads it happily, and without this
-        // check adding one file would quietly unlock the whole archive.
-        let existing = try ArchiveReader.list(url: archiveURL, password: password)
-        if existing.isEncrypted {
-            guard format.supportsEncryption else {
-                throw ArchiveError.encryptionUnsupported(format.displayName)
-            }
-            guard let password, !password.isEmpty else {
-                throw ArchiveError.passwordRequired
-            }
         }
 
         let temporaryURL = archiveURL
@@ -212,7 +208,7 @@ enum ArchiveWriter {
 
         let writer = try openForWriting(destination: temporaryURL,
                                         format: format,
-                                        level: .normal,
+                                        level: level,
                                         password: password)
         var finished = false
         defer {
@@ -223,6 +219,7 @@ enum ArchiveWriter {
             archive_write_free(writer)
         }
 
+        let totalBytes = fileSize(of: archiveURL) ?? 0
         var entry: OpaquePointer?
         var buffer = [UInt8](repeating: 0, count: 256 * 1024)
 
@@ -234,12 +231,31 @@ enum ArchiveWriter {
             if status < ArchiveStatus.warn { throw ArchiveError.readFailed(ArchiveError.message(reader)) }
             guard let entry else { break }
 
+            // Rebuilding writes a brand-new archive, so an encrypted source whose
+            // format we cannot encrypt would come back out in the clear — editing
+            // an encrypted 7z would quietly unlock the whole thing. This used to
+            // be a full `list()` pass before the rebuild even started; asking the
+            // reader we already have costs two C calls per entry instead, and
+            // throwing here is just as safe because nothing is swapped into place
+            // until the very end.
+            if archive_read_has_encrypted_entries(reader) > 0
+                || archive_entry_is_encrypted(entry) != 0 {
+                guard format.supportsEncryption else {
+                    throw ArchiveError.encryptionUnsupported(format.displayName)
+                }
+                guard let password, !password.isEmpty else {
+                    throw ArchiveError.passwordRequired
+                }
+            }
+
             let path = archive_entry_pathname_utf8(entry).map { String(cString: $0) }
                 ?? archive_entry_pathname(entry).map { String(cString: $0) }
                 ?? ""
             guard shouldKeep(path) else { continue }
 
-            progress?(ArchiveProgress(currentPath: path, completedUnits: 0, totalUnits: 0))
+            progress?(ArchiveProgress(currentPath: path,
+                                      completedUnits: ArchiveReader.bytesRead(reader),
+                                      totalUnits: totalBytes))
 
             if archive_write_header(writer, entry) < ArchiveStatus.warn {
                 throw ArchiveError.writeFailed(ArchiveError.message(writer))
@@ -259,7 +275,9 @@ enum ArchiveWriter {
 
         for item in items {
             if cancellation?.isCancelled == true { throw ArchiveError.cancelled }
-            progress?(ArchiveProgress(currentPath: item.entryPath, completedUnits: 0, totalUnits: 0))
+            progress?(ArchiveProgress(currentPath: item.entryPath,
+                                      completedUnits: totalBytes,
+                                      totalUnits: totalBytes))
             _ = try write(item: item, to: writer)
         }
 
@@ -316,6 +334,9 @@ enum ArchiveWriter {
             try require(archive_write_set_format_7zip(handle), "7z")
             options.append(level == .store ? "7zip:compression=copy" : "7zip:compression=lzma2")
             if level != .store { options.append("7zip:compression-level=\(level.rawValue)") }
+        case .tar:
+            try require(archive_write_set_format_pax_restricted(handle), "TAR")
+            options.append("hdrcharset=UTF-8")
         case .tarGz:
             try require(archive_write_set_format_pax_restricted(handle), "TAR")
             try require(archive_write_add_filter_gzip(handle), "gzip")
@@ -454,7 +475,15 @@ enum ArchiveWriter {
                                                     includingPropertiesForKeys: [.isDirectoryKey],
                                                     options: [])
             while let child = enumerator?.nextObject() as? URL {
-                let childPath = child.canonicalFileURL.path
+                // The enumerator builds its results from the canonical root we
+                // handed it, so they are already canonical. Calling `realpath` on
+                // every single file — which is what this did — costs a syscall per
+                // entry that walks the whole path, and only the rare mismatch
+                // needs it.
+                var childPath = child.path
+                if !childPath.hasPrefix(prefix) {
+                    childPath = child.canonicalFileURL.path
+                }
                 // Anything that does not sit under the root is not ours to store.
                 guard childPath.hasPrefix(prefix) else { continue }
 
@@ -477,9 +506,13 @@ enum ArchiveWriter {
         let name = url.lastPathComponent.lowercased()
         if name.hasSuffix(".zip") { return .zip }
         if name.hasSuffix(".7z") { return .sevenZip }
+        // Order matters: `.tar.gz` ends in neither `.gz` alone nor `.tar`, but a
+        // careless rearrangement that tested `.tar` first would rebuild every
+        // compressed tarball as an uncompressed one.
         if name.hasSuffix(".tar.gz") || name.hasSuffix(".tgz") { return .tarGz }
         if name.hasSuffix(".tar.xz") || name.hasSuffix(".txz") { return .tarXz }
         if name.hasSuffix(".tar.zst") || name.hasSuffix(".tzst") { return .tarZst }
+        if name.hasSuffix(".tar") { return .tar }
         return nil
     }
 }

@@ -11,7 +11,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CATALOG="$ROOT/Stash/Resources/Localizable.xcstrings"
-BUILD="$ROOT/build/Build/Intermediates.noindex"
+# Derleme çıktısı proje dizininin dışında; yeri Makefile ile aynı kuralla bulunur.
+DERIVED="${DERIVED:-$HOME/Library/Developer/Xcode/DerivedData/Stash}"
+BUILD="$DERIVED/Build/Intermediates.noindex"
 
 if [ ! -d "$BUILD" ]; then
   echo "Önce derleyin: make build" >&2

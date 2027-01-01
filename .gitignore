@@ -1,6 +1,7 @@
 build/
 Vendor/libarchive/
 Vendor/.build/
-Kese.xcodeproj/
+# xcodegen tarafından project.yml'den üretiliyor; depoda tutulmuyor.
+Stash.xcodeproj/
 .DS_Store
 xcuserdata/

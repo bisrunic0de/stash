@@ -1,6 +1,19 @@
 .PHONY: all deps libarchive project build run test l10n clean
 
-APP := build/Build/Products/Debug/Stash.app
+# Derleme çıktısı bilerek projenin dışında.
+#
+# Bu klasör bir bulut eşitleme sağlayıcısının (iCloud Belgeler) içinde duruyor ve
+# sağlayıcı her yeni dosyaya com.apple.FinderInfo özniteliği basıyor. codesign
+# böyle bir paketi imzalamayı reddediyor ("resource fork, Finder information, or
+# similar detritus not allowed"), yani proje içine derlemek her seferinde
+# imzalamada çöküyor. Ayrıca derleme saniyede yüzlerce dosya üretip sildiği için
+# eşitlemeye sokmanın hiçbir faydası yok.
+#
+# Başka bir yere koymak isterseniz: make DERIVED=/başka/yol
+DERIVED ?= $(HOME)/Library/Developer/Xcode/DerivedData/Stash
+export DERIVED
+
+APP := $(DERIVED)/Build/Products/Debug/Stash.app
 
 all: deps libarchive project build
 
@@ -19,10 +32,10 @@ Stash.xcodeproj: project.yml
 
 build:
 	xcodebuild -project Stash.xcodeproj -scheme Stash -configuration Debug \
-		-derivedDataPath build build
+		-derivedDataPath "$(DERIVED)" build
 
 run: build
-	open $(APP)
+	open "$(APP)"
 
 test: libarchive
 	./scripts/run-tests.sh
@@ -32,4 +45,4 @@ l10n:
 	./scripts/check-localization.sh
 
 clean:
-	rm -rf build Stash.xcodeproj Vendor/libarchive Vendor/.build
+	rm -rf "$(DERIVED)" Stash.xcodeproj Vendor/libarchive Vendor/.build

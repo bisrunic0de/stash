@@ -32,8 +32,54 @@ final class ArchiveDocument {
     private var nodesByID: [ArchiveNode.ID: ArchiveNode] = [:]
 
     /// The folder currently shown in the table.
-    var currentDirectory: ArchiveNode?
+    var currentDirectory: ArchiveNode? { didSet { refreshRows() } }
     var selection: Set<ArchiveNode.ID> = []
+
+    /// The search box's text. It lives here rather than in the view because the
+    /// rows it produces are cached, and a cache needs somewhere to live.
+    var searchText: String = "" {
+        didSet { if searchText != oldValue { refreshRows() } }
+    }
+
+    /// What the table shows: the current folder's children, or every match when a
+    /// search is running.
+    ///
+    /// Computed once per change instead of once per frame. As a view property it
+    /// walked the whole tree and sorted it on every redraw — and a redraw happens
+    /// on every progress tick, which fires tens of thousands of times a second
+    /// during an extraction.
+    private(set) var rows: [ArchiveNode] = []
+
+    /// Bumped whenever `rows` becomes a different list, so the table can tell a
+    /// real change from a redraw and skip reloading itself for nothing.
+    private(set) var rowsVersion = 0
+
+    /// The archive's size on disk, read once at load rather than `stat`ed on
+    /// every redraw for the status bar.
+    private(set) var archiveByteSize: Int64 = 0
+
+    private func refreshRows() {
+        defer { rowsVersion &+= 1 }
+
+        guard !searchText.isEmpty else {
+            rows = currentDirectory?.children ?? []
+            return
+        }
+        guard let root else {
+            rows = []
+            return
+        }
+
+        var matches: [ArchiveNode] = []
+        var stack = root.children
+        while let node = stack.popLast() {
+            if node.name.localizedCaseInsensitiveContains(searchText) {
+                matches.append(node)
+            }
+            stack.append(contentsOf: node.children)
+        }
+        rows = matches.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
 
     /// Held in memory only, never written to Keychain or disk.
     var password: String?
@@ -126,12 +172,13 @@ final class ArchiveDocument {
             self.listing = listing
             self.root = tree
             self.nodesByID = ArchiveDocument.index(of: tree)
-            self.currentDirectory = tree
+            self.archiveByteSize = result.byteSize
             self.selection = []
+            self.currentDirectory = tree   // refreshes the rows
             self.state = .ready
         } catch ArchiveError.passwordRequired {
             state = .needsPassword(retry: false)
-        } catch ArchiveError.wrongPassword {
+        } catch ArchiveError.wrongPassword, ArchiveError.wrongPasswordOrDamaged {
             state = .needsPassword(retry: true)
         } catch {
             state = .failed(error.localizedDescription)
@@ -141,28 +188,38 @@ final class ArchiveDocument {
     private struct LoadResult {
         var listing: ArchiveListing
         var unwrapped: URL?
+        var byteSize: Int64
     }
 
     /// Lists the archive, transparently stepping inside a name-hiding wrapper.
     nonisolated private static func read(url: URL, password: String?) throws -> LoadResult {
+        let byteSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+
         let listing = try ArchiveReader.list(url: url, password: password)
         guard let entry = wrapperEntry(in: listing) else {
-            return LoadResult(listing: listing, unwrapped: nil)
+            return LoadResult(listing: listing, unwrapped: nil, byteSize: byteSize)
         }
 
         let scratch = try ArchiveScratch.makeDirectory()
-        try ArchiveReader.extract(url: url,
-                                  paths: [entry.path],
-                                  to: scratch,
-                                  password: password)
         let inner = scratch.appendingPathComponent(entry.path)
-
-        var display = try ArchiveReader.list(url: inner)
+        var display: ArchiveListing
+        do {
+            try ArchiveReader.extract(url: url,
+                                      paths: [entry.path],
+                                      to: scratch,
+                                      password: password)
+            display = try ArchiveReader.list(url: inner)
+        } catch {
+            // What is in there is a decrypted copy of someone's files. If we
+            // cannot go on with it, it does not get to linger.
+            try? FileManager.default.removeItem(at: scratch)
+            throw error
+        }
         // The inner archive is plain; the protection belongs to the outer one, and
         // that is what the window should keep reporting.
         display.url = url
         display.isEncrypted = true
-        return LoadResult(listing: display, unwrapped: inner)
+        return LoadResult(listing: display, unwrapped: inner, byteSize: byteSize)
     }
 
     /// The single opaque entry of an archive Stash built with names hidden.
@@ -237,7 +294,7 @@ final class ArchiveDocument {
     ///   overwriting, so a caller that forgets cannot destroy anything.
     func extract(to destination: URL,
                  onlySelection: Bool,
-                 onConflict: ((URL) -> ConflictResolution)? = nil) async throws {
+                 onConflict: (@Sendable (URL) -> ConflictResolution)? = nil) async throws {
         // Folder paths are enough: the reader treats a selected folder as its whole
         // subtree, which also covers folders that are empty in the archive.
         let paths: Set<String>? = onlySelection && !selection.isEmpty
@@ -271,9 +328,12 @@ final class ArchiveDocument {
     /// The inner archive is not itself encrypted; only the wrapper was.
     var contentPassword: String? { unwrapped == nil ? password : nil }
 
-    func addFiles(_ sources: [URL]) async throws {
+    /// - Parameter folder: where inside the archive the files should land. Nil
+    ///   means the folder currently on screen, which is what a drop on empty
+    ///   space or a toolbar click implies.
+    func addFiles(_ sources: [URL], into folder: ArchiveNode? = nil) async throws {
         guard canEdit else { throw ArchiveError.readOnlyArchive }
-        let insideDirectory = currentDirectory?.path ?? ""
+        let insideDirectory = (folder ?? currentDirectory)?.path ?? ""
         try await run(title: String(localized: "Ekleniyor")) { [url, password] cancellation, report in
             try ArchiveWriter.add(sources: sources,
                                   to: url,

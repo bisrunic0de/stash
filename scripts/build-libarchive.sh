@@ -3,48 +3,110 @@
 # Builds a static libarchive into Vendor/libarchive.
 #
 # zlib, bzip2, iconv and libxml2 ship with macOS, but the SDK carries no headers
-# for liblzma (xz) or libzstd. Without those headers libarchive silently drops
-# xz/zstd support and falls back to shelling out to an `xz` binary that a normal
-# user's Mac does not have — so we link Homebrew's static builds instead and copy
-# them next to libarchive.a, keeping the finished app self-contained.
+# for liblzma (xz), libzstd or liblz4. Without those headers libarchive silently
+# drops those formats and falls back to shelling out to binaries a normal user's
+# Mac does not have — so they are built here, statically, and linked in.
+#
+# Built here rather than copied from Homebrew, which is what this did. Homebrew
+# builds for the machine it is installed on: on a Mac running macOS 26 its
+# liblzma and libzstd carry a minimum of 26.0, and linking those into an app that
+# declares macOS 14.0 produces hundreds of linker warnings and a binary whose
+# stated system requirement nobody has checked. Building from source with one
+# deployment target means the claim in Info.plist is one the build enforces.
 
 set -euo pipefail
 
 VERSION="${LIBARCHIVE_VERSION:-3.8.1}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENDOR="$ROOT/Vendor/libarchive"
-WORK="$ROOT/Vendor/.build"
+# Autotools and libtool refuse to work from a path containing a space, and this
+# project can sit anywhere — including a folder macOS itself named
+# "Belgeler - Unknown". So everything is built and installed in a space-free
+# directory and copied into Vendor/ at the end.
+WORK="${VENDOR_BUILD_DIR:-${TMPDIR:-/tmp}}"
+WORK="${WORK%/}/stash-vendor-build"
+STAGE="$WORK/stage"
 TARBALL="libarchive-$VERSION.tar.gz"
 URL="https://github.com/libarchive/libarchive/releases/download/v$VERSION/$TARBALL"
 
 echo "==> libarchive $VERSION"
 
-# --- optional compressors -----------------------------------------------------
+# --- deployment target -------------------------------------------------------
 
-EXTRA_CPPFLAGS=""
-EXTRA_LDFLAGS=""
-BUNDLED_LIBS=()
-CONFIGURE_EXTRA=()
+# Must match project.yml's deploymentTarget. Everything below is compiled to it,
+# and the check at the end refuses to ship anything that missed.
+DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
+export MACOSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
+VERSION_MIN="-mmacosx-version-min=$DEPLOYMENT_TARGET"
 
-for formula in xz zstd lz4; do
-  case "$formula" in
-    xz)   lib="liblzma.a"  flag="--with-lzma"  ;;
-    zstd) lib="libzstd.a"  flag="--with-zstd"  ;;
-    lz4)  lib="liblz4.a"   flag="--with-lz4"   ;;
-  esac
+DEPS="$WORK/deps"
+mkdir -p "$DEPS/lib" "$DEPS/include"
 
-  prefix="$(brew --prefix "$formula" 2>/dev/null || true)"
-  if [ -n "$prefix" ] && [ -f "$prefix/lib/$lib" ]; then
-    echo "--> $formula bulundu: $prefix"
-    EXTRA_CPPFLAGS="$EXTRA_CPPFLAGS -I$prefix/include"
-    EXTRA_LDFLAGS="$EXTRA_LDFLAGS -L$prefix/lib"
-    BUNDLED_LIBS+=("$prefix/lib/$lib")
-    CONFIGURE_EXTRA+=("$flag")
-  else
-    echo "--> $formula yok, o biçim devre dışı kalacak (brew install $formula)"
-    CONFIGURE_EXTRA+=("--without-${flag#--with-}")
+XZ_VERSION="${XZ_VERSION:-5.6.3}"
+ZSTD_VERSION="${ZSTD_VERSION:-1.5.6}"
+LZ4_VERSION="${LZ4_VERSION:-1.9.4}"
+
+fetch() {                       # fetch <url> <tarball>
+  mkdir -p "$WORK"
+  if [ ! -f "$WORK/$2" ]; then
+    echo "--> indiriliyor: $1"
+    curl -fL --proto '=https' --tlsv1.2 -o "$WORK/$2" "$1"
   fi
-done
+  echo "    sha256: $(shasum -a 256 "$WORK/$2" | cut -d' ' -f1)"
+  rm -rf "$WORK/${2%.tar.gz}"
+  tar xzf "$WORK/$2" -C "$WORK"
+}
+
+build_xz() {
+  [ -f "$DEPS/lib/liblzma.a" ] && return 0
+  echo "==> xz $XZ_VERSION"
+  fetch "https://github.com/tukaani-project/xz/releases/download/v$XZ_VERSION/xz-$XZ_VERSION.tar.gz" \
+        "xz-$XZ_VERSION.tar.gz"
+  (
+    cd "$WORK/xz-$XZ_VERSION"
+    ./configure --prefix="$DEPS" --disable-shared --enable-static \
+      --disable-xz --disable-xzdec --disable-lzmadec --disable-lzmainfo \
+      --disable-lzma-links --disable-scripts --disable-doc --disable-nls \
+      CFLAGS="-O2 $VERSION_MIN" >/dev/null
+    make -j"$(sysctl -n hw.ncpu)" >/dev/null
+    make install >/dev/null
+  )
+}
+
+build_zstd() {
+  [ -f "$DEPS/lib/libzstd.a" ] && return 0
+  echo "==> zstd $ZSTD_VERSION"
+  fetch "https://github.com/facebook/zstd/releases/download/v$ZSTD_VERSION/zstd-$ZSTD_VERSION.tar.gz" \
+        "zstd-$ZSTD_VERSION.tar.gz"
+  (
+    cd "$WORK/zstd-$ZSTD_VERSION/lib"
+    make -j"$(sysctl -n hw.ncpu)" libzstd.a CFLAGS="-O2 $VERSION_MIN" >/dev/null
+    cp libzstd.a "$DEPS/lib/"
+    cp zstd.h zdict.h zstd_errors.h "$DEPS/include/"
+  )
+}
+
+build_lz4() {
+  [ -f "$DEPS/lib/liblz4.a" ] && return 0
+  echo "==> lz4 $LZ4_VERSION"
+  fetch "https://github.com/lz4/lz4/releases/download/v$LZ4_VERSION/lz4-$LZ4_VERSION.tar.gz" \
+        "lz4-$LZ4_VERSION.tar.gz"
+  (
+    cd "$WORK/lz4-$LZ4_VERSION/lib"
+    make -j"$(sysctl -n hw.ncpu)" liblz4.a CFLAGS="-O2 $VERSION_MIN" >/dev/null
+    cp liblz4.a "$DEPS/lib/"
+    cp lz4.h lz4hc.h lz4frame.h "$DEPS/include/"
+  )
+}
+
+build_xz
+build_zstd
+build_lz4
+
+EXTRA_CPPFLAGS="-I$DEPS/include"
+EXTRA_LDFLAGS="-L$DEPS/lib"
+BUNDLED_LIBS=("$DEPS/lib/liblzma.a" "$DEPS/lib/libzstd.a" "$DEPS/lib/liblz4.a")
+CONFIGURE_EXTRA=("--with-lzma" "--with-zstd" "--with-lz4")
 
 # --- fetch --------------------------------------------------------------------
 
@@ -65,7 +127,7 @@ cd "libarchive-$VERSION"
 
 echo "--> configure"
 ./configure \
-  --prefix="$VENDOR" \
+  --prefix="$STAGE" \
   --enable-static \
   --disable-shared \
   --disable-bsdtar \
@@ -78,7 +140,7 @@ echo "--> configure"
   --with-iconv \
   --with-xml2 \
   "${CONFIGURE_EXTRA[@]}" \
-  CFLAGS="-O2 -mmacosx-version-min=14.0" \
+  CFLAGS="-O2 $VERSION_MIN" \
   CPPFLAGS="$EXTRA_CPPFLAGS" \
   LDFLAGS="$EXTRA_LDFLAGS" \
   >/dev/null
@@ -86,6 +148,12 @@ echo "--> configure"
 echo "--> make"
 make -j"$(sysctl -n hw.ncpu)" >/dev/null
 make install >/dev/null
+
+# Now move the finished product into the project, where a space in the path is
+# nobody's problem any more.
+rm -rf "$VENDOR"
+mkdir -p "$VENDOR"
+cp -R "$STAGE/." "$VENDOR/"
 
 # Keep every static dependency in one directory so Xcode needs a single
 # LIBRARY_SEARCH_PATHS entry and the app links nothing from /opt/homebrew.
@@ -118,6 +186,29 @@ if grep -q "ARCHIVE_CRYPTOR_USE_Apple_CommonCrypto" libarchive/archive_cryptor_p
   echo "  ✓ AES-256 (Apple CommonCrypto)"
 else
   echo "  ✗ AES-256 — DEVRE DIŞI"
+fi
+
+
+# --- deployment target check --------------------------------------------------
+
+# The whole point of building the compressors here is that this check can pass.
+# A mismatch means the app would claim a system requirement its own objects do
+# not meet, which only shows up on somebody else's older Mac.
+echo
+echo "Dağıtım hedefi denetimi (beklenen $DEPLOYMENT_TARGET):"
+mismatch=0
+for lib in "$VENDOR/lib/"*.a; do
+  minos="$(otool -l "$lib" | grep -A3 LC_BUILD_VERSION | grep -m1 minos | awk '{print $2}')"
+  if [ "$minos" = "$DEPLOYMENT_TARGET" ]; then
+    echo "  ✓ $(basename "$lib") → $minos"
+  else
+    echo "  ✗ $(basename "$lib") → ${minos:-bilinmiyor}"
+    mismatch=1
+  fi
+done
+if [ "$mismatch" -ne 0 ]; then
+  echo "HATA: bir kitaplık $DEPLOYMENT_TARGET dışında derlenmiş." >&2
+  exit 1
 fi
 
 echo

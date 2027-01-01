@@ -29,10 +29,11 @@ final class FinderSync: FIFinderSync {
     // MARK: - Menu
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
+        // Only the menu for selected items. Finder also asks for a menu when the
+        // click lands on a folder's empty space, where the selection is empty and
+        // every answer we could give is an empty submenu with our name on it.
         let menu = NSMenu(title: "Stash")
-        guard menuKind == .contextualMenuForItems || menuKind == .contextualMenuForContainer else {
-            return menu
-        }
+        guard menuKind == .contextualMenuForItems else { return menu }
 
         let selection = FIFinderSyncController.default().selectedItemURLs() ?? []
         guard !selection.isEmpty else { return menu }

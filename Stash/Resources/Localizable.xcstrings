@@ -180,6 +180,17 @@
         }
       }
     },
+    "Arayüz dilini seçer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the interface language"
+          }
+        }
+      }
+    },
     "Arşiv": {
       "extractionState": "manual",
       "localizations": {
@@ -279,6 +290,17 @@
         }
       }
     },
+    "Arşiv okunamadı: parola yanlış olabilir, ya da dosya bozuk.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the archive: the password may be wrong, or the file may be damaged."
+          }
+        }
+      }
+    },
     "Arşiv okunuyor…": {
       "extractionState": "manual",
       "localizations": {
@@ -301,13 +323,13 @@
         }
       }
     },
-    "Arşive dosya ekle": {
+    "Arşive dosya veya klasör ekler": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add files to the archive"
+            "value": "Add files or folders to the archive"
           }
         }
       }
@@ -323,13 +345,13 @@
         }
       }
     },
-    "Arşivin tamamını bir klasöre çıkar": {
+    "Arşivin tamamını seçeceğiniz bir klasöre çıkarır": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extract the whole archive to a folder"
+            "value": "Extract the whole archive into a folder you choose"
           }
         }
       }
@@ -506,6 +528,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "The language changes when Stash restarts"
+          }
+        }
+      }
+    },
+    "Dil seçiminiz kaydedildi ve Stash'i bir dahaki açışınızda geçerli olacak.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your choice is saved and will apply the next time you open Stash."
           }
         }
       }
@@ -972,6 +1005,17 @@
         }
       }
     },
+    "Seçtiklerinizi arşivden siler": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete what you selected from the archive"
+          }
+        }
+      }
+    },
     "Sil": {
       "extractionState": "manual",
       "localizations": {
@@ -1049,6 +1093,17 @@
         }
       }
     },
+    "Stash yeniden başlatılamadı": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stash couldn't restart"
+          }
+        }
+      }
+    },
     "Stash'yi Gizle": {
       "extractionState": "manual",
       "localizations": {
@@ -1089,6 +1144,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compression failed"
+          }
+        }
+      }
+    },
+    "Sıkıştırmasız paket. Yalnızca dosyaları bir araya getirir.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An uncompressed bundle. It only gathers the files together."
           }
         }
       }
@@ -1188,6 +1254,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Yalnızca seçtiğiniz dosya ve klasörleri çıkarır": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extract only the files and folders you selected"
           }
         }
       }

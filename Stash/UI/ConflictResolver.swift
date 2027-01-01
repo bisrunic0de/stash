@@ -42,6 +42,7 @@ final class ConflictResolver: @unchecked Sendable {
         var applyToAll: Bool
     }
 
+    @MainActor
     private static func ask(about url: URL, archiveName: String) -> Answer {
         let alert = NSAlert()
         alert.messageText = String(localized: "\"\(url.lastPathComponent)\" zaten var")
@@ -91,8 +92,14 @@ final class ConflictResolver: @unchecked Sendable {
     }
 
     /// Runs `work` on the main thread, from whichever thread called in.
-    private static func onMainThread<T>(_ work: @escaping () -> T) -> T {
-        if Thread.isMainThread { return work() }
-        return DispatchQueue.main.sync(execute: work)
+    ///
+    /// `assumeIsolated` is the honest spelling of what the dispatch already
+    /// guarantees: by the time the closure runs it is on the main thread. Without
+    /// it every `NSAlert` line below is a concurrency violation the compiler has
+    /// to take on faith — forty warnings today, and forty errors under the Swift 6
+    /// language mode.
+    private static func onMainThread<T: Sendable>(_ work: @escaping @MainActor () -> T) -> T {
+        if Thread.isMainThread { return MainActor.assumeIsolated { work() } }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated { work() } }
     }
 }

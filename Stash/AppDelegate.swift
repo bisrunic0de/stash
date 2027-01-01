@@ -69,6 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    /// Decrypted copies of wrapper archives live in this run's scratch folder.
+    /// They have no business outliving the run.
+    func applicationWillTerminate(_ notification: Notification) {
+        ArchiveScratch.clearSession()
+    }
+
     // MARK: - Commands
 
     @objc private func handleRemoteCommand(_ notification: Notification) {
@@ -95,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Menu
 
+    @MainActor
     @objc private func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -105,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @MainActor
     @objc private func newArchive(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -116,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @MainActor
     private func buildLanguageMenu() -> NSMenu {
         let menu = NSMenu()
         let current = AppLanguage.current
@@ -132,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
+    @MainActor
     @objc private func changeLanguage(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let language = AppLanguage(rawValue: raw),
@@ -145,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @MainActor
     private func buildMenu() {
         let mainMenu = NSMenu()
 

@@ -17,6 +17,12 @@ enum ArchiveError: LocalizedError, Equatable {
     case passwordRequired
     /// A password was supplied but did not decrypt the archive.
     case wrongPassword
+    /// A password was supplied and the read failed, but the format gave no reason.
+    ///
+    /// 7-Zip answers a bad passphrase with "Damaged 7-Zip archive", which is the
+    /// same thing it says about a genuinely corrupt file. Claiming either one is
+    /// a guess, so the message says both and lets the user decide which to try.
+    case wrongPasswordOrDamaged
     /// The requested output format is not supported for writing.
     case unsupportedFormat(String)
     /// A password was supplied for a format libarchive cannot encrypt.
@@ -41,6 +47,8 @@ enum ArchiveError: LocalizedError, Equatable {
         case .writeFailed(let m):      return String(localized: "Yazma hatası: \(m)")
         case .passwordRequired:        return String(localized: "Bu arşiv şifreli. Parola gerekiyor.")
         case .wrongPassword:           return String(localized: "Parola yanlış.")
+        case .wrongPasswordOrDamaged:
+            return String(localized: "Arşiv okunamadı: parola yanlış olabilir, ya da dosya bozuk.")
         case .unsupportedFormat(let f): return String(localized: "\(f) biçimi yazma için desteklenmiyor.")
         case .encryptionUnsupported(let f):
             return String(localized: "\(f) biçimi şifreli yazmayı desteklemiyor. Şifreli arşiv için ZIP (AES-256) kullanın.")

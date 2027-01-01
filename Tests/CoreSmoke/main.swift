@@ -72,7 +72,13 @@ print("\n[2] Ağaç yapısı")
 let tree = ArchiveNode.tree(from: zipList.entries)
 check("kökte tek klasör", tree.children.count == 1 && tree.children[0].name == "kaynak")
 check("klasör boyutu toplandı", tree.children[0].size == zipList.totalUncompressedSize)
-check("yaprak yolları", tree.descendantPaths.count == 3)
+var leafCount = 0
+var walk = [tree]
+while let node = walk.popLast() {
+    if !node.isDirectory { leafCount += 1 }
+    walk.append(contentsOf: node.children)
+}
+check("yaprak sayısı", leafCount == 3)
 
 print("\n[3] Tamamını çıkar ve içerik karşılaştır")
 let extracted = out.appendingPathComponent("tam")
@@ -272,6 +278,87 @@ expectThrows("7z ile gizleme reddedildi", ArchiveError.encryptionUnsupported("7z
     try ArchiveWriter.create(sources: [source], destination: root.appendingPathComponent("olmaz-gizli.7z"),
                              format: .sevenZip, password: "parola123", hidesFileNames: true)
 }
+
+print("\n[16] İlerleme, fazladan geçiş olmadan ölçülüyor")
+var samples: [(done: Int64, total: Int64)] = []
+try ArchiveReader.extract(url: zip, to: out.appendingPathComponent("ilerleme"),
+                          progress: { p in samples.append((p.completedUnits, p.totalUnits)) })
+let zipOnDisk = Int64(try fm.attributesOfItem(atPath: zip.path)[.size] as! Int)
+check("ilerleme raporlandı", !samples.isEmpty)
+// Toplam artık girdilerin açılmış boyutu değil, arşiv dosyasının kendi boyutu:
+// bunu öğrenmek için arşivi ikinci kez okumak gerekmiyor.
+check("toplam, arşiv dosyasının boyutu", samples.allSatisfy { $0.total == zipOnDisk })
+let pairs = Swift.zip(samples, samples.dropFirst())
+check("ilerleme geri gitmiyor", pairs.allSatisfy { $0.done <= $1.done })
+check("sonunda tamamlanıyor", samples.last?.done == zipOnDisk)
+
+print("\n[17] Düzenleme arşivi sessizce şişirmiyor")
+// Hiçbir biçim yazıldığı sıkıştırma seviyesini kaydetmez, o yüzden geri
+// kazanılamaz. Varsayılan "normal"di ve "en iyi" ile üretilmiş arşivleri her
+// düzenlemede büyütüyordu; artık varsayılan en iyi.
+func sizeOf(_ url: URL) throws -> Int64 {
+    Int64(try fm.attributesOfItem(atPath: url.path)[.size] as! Int)
+}
+let bestCopy = root.appendingPathComponent("duzen-eniyi.zip")
+let storeCopy = root.appendingPathComponent("duzen-saklama.zip")
+let defaultCopy = root.appendingPathComponent("duzen-varsayilan.zip")
+for url in [bestCopy, storeCopy, defaultCopy] {
+    try? fm.removeItem(at: url)
+    try fm.copyItem(at: zip, to: url)
+}
+try ArchiveWriter.add(sources: [extra], to: bestCopy, level: .maximum)
+try ArchiveWriter.add(sources: [extra], to: storeCopy, level: .store)
+try ArchiveWriter.add(sources: [extra], to: defaultCopy)
+let bestSize = try sizeOf(bestCopy)
+let storeSize = try sizeOf(storeCopy)
+let defaultSize = try sizeOf(defaultCopy)
+check("seviye gerçekten uygulanıyor", bestSize < storeSize)
+check("varsayılan artık en iyi seviye", defaultSize == bestSize)
+let afterEdit = try ArchiveReader.list(url: defaultCopy)
+check("düzenleme sonrası içerik duruyor", afterEdit.fileCount == 4)
+
+print("\n[18] Düz TAR artık düzenlenebiliyor")
+let plainTar = root.appendingPathComponent("duz.tar")
+try ArchiveWriter.create(sources: [source], destination: plainTar, format: .tar)
+let tarList = try ArchiveReader.list(url: plainTar)
+check("TAR oluşturuldu", tarList.fileCount == 3)
+let plainTarSize = try sizeOf(plainTar)
+check("TAR sıkıştırmasız", plainTarSize > tarList.totalUncompressedSize)
+try ArchiveWriter.add(sources: [extra], to: plainTar)
+let tarAfter = try ArchiveReader.list(url: plainTar)
+check("TAR'a ekleme çalıştı", tarAfter.fileCount == 4)
+try ArchiveWriter.remove(paths: ["kaynak/günlük.txt"], from: plainTar)
+let tarRemoved = try ArchiveReader.list(url: plainTar)
+check("TAR'dan silme çalıştı", tarRemoved.fileCount == 3)
+check("silinen gerçekten yok", !tarRemoved.entries.contains { $0.path.hasSuffix("günlük.txt") })
+
+print("\n[19] Derin iç içe arşiv yığını taşırmıyor")
+// Ağaç kurulumu özyinelemeliyken binlerce kat iç içe klasör uygulamayı
+// çökertirdi — ve derinliğe arşivi yazan karar verir, biz değil.
+var deepEntries: [ArchiveEntryInfo] = []
+var deepPath = ""
+for i in 0..<5000 {
+    deepPath = deepPath.isEmpty ? "k0" : "\(deepPath)/k\(i)"
+    deepEntries.append(ArchiveEntryInfo(path: deepPath, isDirectory: true, isSymlink: false,
+                                        size: 0, modificationDate: nil, isEncrypted: false))
+}
+deepEntries.append(ArchiveEntryInfo(path: "\(deepPath)/son.txt", isDirectory: false, isSymlink: false,
+                                    size: 42, modificationDate: nil, isEncrypted: false))
+let deepTree = ArchiveNode.tree(from: deepEntries)
+check("5000 kat derinlik işlendi", deepTree.children.count == 1)
+check("boyut en dipten köke toplandı", deepTree.children[0].size == 42)
+
+print("\n[20] Geçici klasör süpürmesi kendi oturumuna dokunmuyor")
+let mine = try ArchiveScratch.makeDirectory()
+try "veri".write(to: mine.appendingPathComponent("x.txt"), atomically: true, encoding: .utf8)
+// Ölü bir sürece ait gibi görünen bir oturum klasörü bırak.
+let stale = ArchiveScratch.root.appendingPathComponent("999999", isDirectory: true)
+try fm.createDirectory(at: stale, withIntermediateDirectories: true)
+ArchiveScratch.clear()
+check("çalışan oturumun klasörü duruyor", fm.fileExists(atPath: mine.path))
+check("ölü oturumun klasörü silindi", !fm.fileExists(atPath: stale.path))
+ArchiveScratch.clearSession()
+check("clearSession kendi klasörünü siliyor", !fm.fileExists(atPath: mine.path))
 
 print("\n\(checks - failures)/\(checks) test geçti")
 exit(failures == 0 ? 0 : 1)

@@ -33,28 +33,50 @@ dışında hiçbir program RAR üretmez — Keka, BetterZip, 7-Zip dahil. Stash 
 ## Kurulum
 
 ```bash
-brew install xcodegen xz zstd lz4
+brew install xcodegen
 make
 ```
 
-`make` sırayla libarchive'ı statik derler, `Stash.xcodeproj`'u üretir ve uygulamayı
-derler. `make run` çalıştırır, `make test` testleri koşar.
+`make` sırayla xz, zstd, lz4 ve libarchive'ı kaynaktan statik derler,
+`Stash.xcodeproj`'u üretir ve uygulamayı derler. `make run` çalıştırır,
+`make test` testleri koşar. İlk `make` birkaç dakika sürer; sonrakiler derlenmiş
+kitaplıkları yeniden kullanır.
 
-### Derleme bağımlılıkları neden gerekli
+### Sıkıştırıcılar neden kaynaktan derleniyor
 
 macOS; zlib, bzip2, iconv ve libxml2'yi başlıklarıyla birlikte gönderiyor, ama
-**liblzma (xz) ve libzstd için başlık dosyası yok.** Bunlar olmadan libarchive
-xz/zstd desteğini sessizce devre dışı bırakıyor ve çalışma anında dışarıdan `xz`
-komutunu çağırmaya çalışıyor — normal bir kullanıcının Mac'inde o komut yok.
-Bu yüzden Homebrew'un statik sürümleri derleme sırasında uygulamanın içine
-gömülüyor. Bitmiş uygulamanın Homebrew'a hiçbir bağımlılığı kalmıyor:
+**liblzma (xz), libzstd ve liblz4 için başlık dosyası yok.** Bunlar olmadan
+libarchive o biçimleri sessizce devre dışı bırakıyor ve çalışma anında dışarıdan
+`xz` komutunu çağırmaya çalışıyor — normal bir kullanıcının Mac'inde o komut yok.
+
+Önceden bu kitaplıklar Homebrew'dan hazır kopyalanıyordu. Sorun şu ki Homebrew
+onları **kurulu olduğu makinenin** macOS sürümüne göre derliyor: macOS 26
+çalışan bir Mac'te liblzma ve libzstd asgari 26.0 ile işaretleniyor, oysa
+uygulama Info.plist'te macOS 14.0 desteklediğini söylüyor. Bağlayıcı yüzlerce
+uyarı veriyor ve ortaya, sistem gereksinimi kimsenin doğrulamadığı bir ikili
+çıkıyor — hata yalnızca başka birinin eski Mac'inde görünür.
+
+Artık üçü de tek bir dağıtım hedefiyle kaynaktan derleniyor ve betik sonunda
+her kitaplığı denetliyor:
+
+```
+Dağıtım hedefi denetimi (beklenen 14.0):
+  ✓ libarchive.a → 14.0
+  ✓ liblz4.a → 14.0
+  ✓ liblzma.a → 14.0
+  ✓ libzstd.a → 14.0
+```
+
+Biri tutmazsa `make` durur. Bitmiş uygulamanın Homebrew'a hiçbir bağımlılığı
+kalmıyor:
 
 ```bash
 otool -L Stash.app/Contents/MacOS/Stash   # /opt/homebrew göremezsiniz
 ```
 
-Bunlar yoksa `make` yine çalışır, sadece o biçimler devre dışı kalır ve betik
-bunu açıkça yazar.
+Derleme, proje dizini boşluk içerse bile çalışır: autotools ve libtool boşluklu
+yoldan derleyemediği için her şey boşluksuz geçici bir dizinde derlenip
+`Vendor/` içine kopyalanıyor.
 
 ## Test
 

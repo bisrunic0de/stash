@@ -1,7 +1,9 @@
 import Foundation
 
 enum Format {
-    private static let byteFormatter: ByteCountFormatter = {
+    // Built once and only read afterwards. `ByteCountFormatter` is the one of the
+    // three Foundation does not mark Sendable, so it says so out loud.
+    nonisolated(unsafe) private static let byteFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         formatter.allowedUnits = [.useBytes, .useKB, .useMB, .useGB]

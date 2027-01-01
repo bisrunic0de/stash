@@ -68,12 +68,25 @@ enum AppLanguage: String, CaseIterable {
     }
 
     /// Starts a fresh copy and stands down once it is up.
+    ///
+    /// Only once it is up. Quitting regardless of the result — which is what this
+    /// did — turns a failed relaunch into a vanished app, with the user's open
+    /// windows gone and nothing to show for it.
     static func relaunch() {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL,
-                                           configuration: configuration) { _, _ in
-            Task { @MainActor in NSApp.terminate(nil) }
+                                           configuration: configuration) { application, _ in
+            Task { @MainActor in
+                guard application != nil else {
+                    let alert = NSAlert()
+                    alert.messageText = String(localized: "Stash yeniden başlatılamadı")
+                    alert.informativeText = String(localized: "Dil seçiminiz kaydedildi ve Stash'i bir dahaki açışınızda geçerli olacak.")
+                    alert.runModal()
+                    return
+                }
+                NSApp.terminate(nil)
+            }
         }
     }
 }

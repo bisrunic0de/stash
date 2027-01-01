@@ -8,8 +8,11 @@ struct ArchiveBrowserView: View {
     /// a sheet makes `NSApp.keyWindow` the sheet itself, not the document window.
     var onClose: () -> Void = {}
 
-    @State private var searchText = ""
     @State private var errorMessage: String?
+
+    /// One reporter for the whole window. Built here rather than in `body` so a
+    /// redraw mid-drag cannot swap it out from under the files being written.
+    @State private var dragReporter = DragReporter()
     @State private var prompt: PasswordPrompt?
 
     /// A password request, whatever raised it.
@@ -32,7 +35,10 @@ struct ArchiveBrowserView: View {
         .navigationTitle(document.title)
         .navigationSubtitle(subtitle)
         .toolbar { toolbarItems }
-        .task { if document.state == .idle { await loadArchive() } }
+        .task {
+            dragReporter.attach(to: document)
+            if document.state == .idle { await loadArchive() }
+        }
         .sheet(item: $prompt) { request in
             PasswordSheet(archiveName: document.title, isRetry: request.isRetry,
                           onSubmit: request.submit, onCancel: request.cancel)
@@ -114,17 +120,21 @@ struct ArchiveBrowserView: View {
     }
 
     private var fileTable: some View {
-        ArchiveTable(nodes: rows,
+        ArchiveTable(nodes: document.rows,
+                     contentVersion: document.rowsVersion,
                      selection: $document.selection,
-                     showsFullPath: !searchText.isEmpty,
+                     showsFullPath: !document.searchText.isEmpty,
                      archiveURL: document.contentURL,
                      password: document.contentPassword,
                      canEdit: document.canEdit,
                      onOpen: { document.open($0) },
                      onExtract: { extract(onlySelection: true) },
                      onDelete: { perform { try await document.removeSelection() } },
-                     dragReporter: DragReporter(document: document))
-            .searchable(text: $searchText, prompt: "Arşiv içinde ara")
+                     onDropFiles: { urls, folder in
+                         perform { try await document.addFiles(urls, into: folder) }
+                     },
+                     dragReporter: dragReporter)
+            .searchable(text: $document.searchText, prompt: "Arşiv içinde ara")
     }
 
     private var statusBar: some View {
@@ -133,7 +143,7 @@ struct ArchiveBrowserView: View {
                 Text("\(listing.fileCount) dosya")
                 Text(Format.size(listing.totalUncompressedSize))
                 if let ratio = Format.ratio(original: listing.totalUncompressedSize,
-                                            compressed: archiveFileSize ?? 0) {
+                                            compressed: document.archiveByteSize) {
                     Text("\(ratio) kazanç")
                 }
                 Spacer()
@@ -157,19 +167,24 @@ struct ArchiveBrowserView: View {
 
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
+        // Every button carries a `.help`, because a toolbar of icons is a row of
+        // guesses without one. The two extraction icons were `arrow.down.doc` and
+        // its `.fill` variant, which are the same drawing at a glance; one square
+        // against a stack of squares reads as "this one" against "all of them".
         ToolbarItemGroup {
             Button {
                 extract(onlySelection: false)
             } label: {
-                Label("Tümünü çıkar", systemImage: "arrow.down.doc")
+                Label("Tümünü çıkar", systemImage: "square.and.arrow.down.on.square")
             }
-            .help("Arşivin tamamını bir klasöre çıkar")
+            .help("Arşivin tamamını seçeceğiniz bir klasöre çıkarır")
 
             Button {
                 extract(onlySelection: true)
             } label: {
-                Label("Seçileni çıkar", systemImage: "arrow.down.doc.fill")
+                Label("Seçileni çıkar", systemImage: "square.and.arrow.down")
             }
+            .help("Yalnızca seçtiğiniz dosya ve klasörleri çıkarır")
             .disabled(document.selection.isEmpty)
 
             Button {
@@ -177,7 +192,7 @@ struct ArchiveBrowserView: View {
             } label: {
                 Label("Ekle", systemImage: "plus")
             }
-            .help("Arşive dosya ekle")
+            .help("Arşive dosya veya klasör ekler")
             .disabled(!document.canEdit)
 
             Button {
@@ -185,6 +200,7 @@ struct ArchiveBrowserView: View {
             } label: {
                 Label("Sil", systemImage: "trash")
             }
+            .help("Seçtiklerinizi arşivden siler")
             .disabled(document.selection.isEmpty || !document.canEdit)
 
             Button {
@@ -198,28 +214,6 @@ struct ArchiveBrowserView: View {
         ToolbarItem(placement: .primaryAction) {
             LanguagePicker()
         }
-    }
-
-    // MARK: - Rows
-
-    /// Current folder's children, or every matching entry when searching.
-    private var rows: [ArchiveNode] {
-        guard !searchText.isEmpty else { return document.visibleChildren }
-        guard let root = document.root else { return [] }
-
-        var matches: [ArchiveNode] = []
-        var stack = root.children
-        while let node = stack.popLast() {
-            if node.name.localizedCaseInsensitiveContains(searchText) {
-                matches.append(node)
-            }
-            stack.append(contentsOf: node.children)
-        }
-        return matches.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-    }
-
-    private var archiveFileSize: Int64? {
-        try? document.url.resourceValues(forKeys: [.fileSizeKey]).fileSize.map(Int64.init)
     }
 
     private var subtitle: String {
@@ -246,7 +240,7 @@ struct ArchiveBrowserView: View {
         perform {
             try await document.extract(to: destination,
                                        onlySelection: onlySelection,
-                                       onConflict: resolver.resolve)
+                                       onConflict: { resolver.resolve($0) })
         }
     }
 
@@ -282,12 +276,13 @@ struct ArchiveBrowserView: View {
                 try await work()
             } catch ArchiveError.cancelled {
                 // Cancelling is a normal outcome, not something to report.
-            } catch let error as ArchiveError where error == .passwordRequired || error == .wrongPassword {
+            } catch let error as ArchiveError where error == .passwordRequired
+                        || error == .wrongPassword || error == .wrongPasswordOrDamaged {
                 // Formats that leave filenames readable — ZIP above all — open and
                 // browse without a password and only need one to unpack. Asking
                 // here and resuming beats an error the user can do nothing about.
                 prompt = PasswordPrompt(
-                    isRetry: error == .wrongPassword,
+                    isRetry: error != .passwordRequired,
                     submit: { password in
                         prompt = nil
                         document.password = password
@@ -338,6 +333,26 @@ struct ArchiveBrowserView: View {
 
     private var errorBinding: Binding<Bool> {
         Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+    }
+}
+
+/// Hover text for the toolbar, applied to AppKit's items directly.
+///
+/// SwiftUI's `.help` never reaches `NSToolbarItem.toolTip` — measured, not
+/// assumed — so a toolbar built in SwiftUI has no hover text at all unless it is
+/// put there afterwards. The buttons keep their `.help` as well, since that is
+/// what feeds VoiceOver.
+enum ToolbarHelp {
+    /// Keyed by the label SwiftUI gives each item, so it follows the language.
+    static var table: [String: String] {
+        [
+            String(localized: "Tümünü çıkar"): String(localized: "Arşivin tamamını seçeceğiniz bir klasöre çıkarır"),
+            String(localized: "Seçileni çıkar"): String(localized: "Yalnızca seçtiğiniz dosya ve klasörleri çıkarır"),
+            String(localized: "Ekle"): String(localized: "Arşive dosya veya klasör ekler"),
+            String(localized: "Sil"): String(localized: "Seçtiklerinizi arşivden siler"),
+            String(localized: "Doğrula"): String(localized: "Her dosyayı açarak arşivin bozuk olup olmadığını sınar"),
+            String(localized: "Dil"): String(localized: "Arayüz dilini seçer"),
+        ]
     }
 }
 

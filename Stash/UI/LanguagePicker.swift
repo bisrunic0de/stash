@@ -30,6 +30,6 @@ struct LanguagePicker: View {
         } label: {
             Label("Dil", systemImage: "globe")
         }
-        .help("Dil")
+        .help("Arayüz dilini seçer")
     }
 }

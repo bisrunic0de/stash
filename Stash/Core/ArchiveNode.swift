@@ -38,18 +38,19 @@ final class ArchiveNode: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
     /// Directories first, then case-insensitive by name — Finder's ordering.
-    private func sortChildren() {
-        children.sort { a, b in
-            if a.isDirectory != b.isDirectory { return a.isDirectory }
-            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+    ///
+    /// Iterative, like `propagateSizes`: the tree's depth is whatever an archive
+    /// file says it is, and a recursive walk would turn a deliberately nested
+    /// archive into a stack overflow.
+    private func sortAllChildren() {
+        var stack = [self]
+        while let node = stack.popLast() {
+            node.children.sort { a, b in
+                if a.isDirectory != b.isDirectory { return a.isDirectory }
+                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            }
+            stack.append(contentsOf: node.children.lazy.filter(\.isDirectory))
         }
-        children.forEach { $0.sortChildren() }
-    }
-
-    /// Every leaf path under this node, for "extract selection".
-    var descendantPaths: [String] {
-        if !isDirectory { return [path] }
-        return children.flatMap(\.descendantPaths)
     }
 
     /// Builds the folder hierarchy from a flat entry list.
@@ -99,15 +100,27 @@ final class ArchiveNode: Identifiable, Hashable {
         }
 
         root.propagateSizes()
-        root.sortChildren()
+        root.sortAllChildren()
         return root
     }
 
     /// Folder sizes are the sum of their contents; libarchive doesn't report them.
-    @discardableResult
-    private func propagateSizes() -> Int64 {
-        guard isDirectory else { return size }
-        size = children.reduce(0) { $0 + $1.propagateSizes() }
-        return size
+    ///
+    /// Deliberately not recursive. Depth here comes straight from an untrusted
+    /// file, and an archive nested a few thousand directories deep would overflow
+    /// the stack — a crash an attacker picks, which is a poor way to meet one.
+    private func propagateSizes() {
+        // Parents are appended before their descendants, so walking the list
+        // backwards visits every child before the folder that contains it.
+        var order: [ArchiveNode] = []
+        var stack = [self]
+        while let node = stack.popLast() {
+            guard node.isDirectory else { continue }
+            order.append(node)
+            stack.append(contentsOf: node.children.lazy.filter(\.isDirectory))
+        }
+        for node in order.reversed() {
+            node.size = node.children.reduce(0) { $0 + $1.size }
+        }
     }
 }

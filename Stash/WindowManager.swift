@@ -77,17 +77,32 @@ final class WindowManager {
                 .nonConflictingURL
 
             let document = ArchiveDocument(url: archive)
-            let resolver = ConflictResolver(archiveName: archive.lastPathComponent)
 
             let id = present(title: archive.lastPathComponent, resizable: false) { _ in
                 ExtractProgressView(document: document) { document.cancelActivity() }
             }
 
             Task {
+                // Loading first is what makes a name-hiding archive come out as
+                // the user's files rather than as the wrapper: only a loaded
+                // document knows it has an inner archive to read from.
+                await document.load()
+                switch document.state {
+                case .needsPassword:
+                    close(id)
+                    openArchive(at: archive)
+                    return
+                case .failed(let message):
+                    close(id)
+                    presentError(ArchiveError.readFailed(message),
+                                 context: archive.lastPathComponent)
+                    return
+                default:
+                    break
+                }
+
                 do {
-                    try await document.extract(to: destination,
-                                               onlySelection: false,
-                                               onConflict: resolver.resolve)
+                    try await document.extract(to: destination, onlySelection: false)
                     close(id)
                     NSWorkspace.shared.activateFileViewerSelecting([destination])
                 } catch ArchiveError.cancelled {
@@ -137,6 +152,26 @@ final class WindowManager {
         window.contentViewController = NSHostingController(rootView: content(id))
         window.isReleasedWhenClosed = false
         window.titlebarSeparatorStyle = .automatic
+
+        // SwiftUI installs the toolbar when the hosting controller goes in, so it
+        // is already there to configure. Icons alone are a row of guesses — five
+        // of them here, two doing closely related things — so the labels show
+        // underneath.
+        //
+        // `allowsUserCustomization` is deliberately left off: AppKit demands a
+        // unique toolbar identifier before it will allow customisation, SwiftUI's
+        // toolbar has none, and asking for it raises an exception that takes the
+        // app down as the window opens.
+        window.toolbar?.displayMode = .iconAndLabel
+
+        // The items themselves arrive on the next turn of the run loop, so the
+        // hover text has to wait for them.
+        DispatchQueue.main.async {
+            let help = ToolbarHelp.table
+            for item in window.toolbar?.items ?? [] {
+                if let text = help[item.label] { item.toolTip = text }
+            }
+        }
         if let size { window.setContentSize(size) }
         window.center()
 

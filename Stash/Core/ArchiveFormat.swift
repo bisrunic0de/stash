@@ -9,6 +9,7 @@ import Foundation
 enum ArchiveFormat: String, CaseIterable, Identifiable {
     case zip
     case sevenZip
+    case tar
     case tarGz
     case tarXz
     case tarZst
@@ -19,6 +20,7 @@ enum ArchiveFormat: String, CaseIterable, Identifiable {
         switch self {
         case .zip:      return "ZIP"
         case .sevenZip: return "7z"
+        case .tar:      return "TAR"
         case .tarGz:    return "TAR.GZ"
         case .tarXz:    return "TAR.XZ"
         case .tarZst:   return "TAR.ZST"
@@ -29,6 +31,7 @@ enum ArchiveFormat: String, CaseIterable, Identifiable {
         switch self {
         case .zip:      return "zip"
         case .sevenZip: return "7z"
+        case .tar:      return "tar"
         case .tarGz:    return "tar.gz"
         case .tarXz:    return "tar.xz"
         case .tarZst:   return "tar.zst"
@@ -46,6 +49,7 @@ enum ArchiveFormat: String, CaseIterable, Identifiable {
         switch self {
         case .zip:      return String(localized: "Her yerde açılır. AES-256 şifreleme destekler.")
         case .sevenZip: return String(localized: "En iyi sıkıştırma oranı. Şifreleme yok.")
+        case .tar:      return String(localized: "Sıkıştırmasız paket. Yalnızca dosyaları bir araya getirir.")
         case .tarGz:    return String(localized: "Unix standardı, hızlı.")
         case .tarXz:    return String(localized: "Unix standardı, küçük çıktı, yavaş.")
         case .tarZst:   return String(localized: "Modern, hem hızlı hem küçük.")

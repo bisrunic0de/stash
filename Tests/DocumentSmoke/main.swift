@@ -93,14 +93,18 @@ func dragChecks() async {
     let rows = document.visibleChildren
     check("üç satır listelendi", rows.count == 3)
 
+    let reporter = DragReporter()
+    reporter.attach(to: document)
     let table = ArchiveTable(nodes: rows,
+                             contentVersion: document.rowsVersion,
                              selection: .constant(Set(rows.map(\.id))),
                              showsFullPath: false,
                              archiveURL: document.contentURL,
                              password: document.contentPassword,
                              canEdit: true,
                              onOpen: { _ in }, onExtract: {}, onDelete: {},
-                             dragReporter: DragReporter(document: document))
+                             onDropFiles: { _, _ in },
+                             dragReporter: reporter)
     let coordinator = ArchiveTable.Coordinator(table)
     let nsTable = NSTableView()
 
@@ -140,11 +144,48 @@ func dragChecks() async {
 }
 
 @MainActor
+func dropChecks() async {
+    let archive = root.appendingPathComponent("birakma.zip")
+    try? fm.copyItem(at: plainArchive, to: archive)
+
+    let document = ArchiveDocument(url: archive)
+    await document.load()
+    guard let rootNode = document.visibleChildren.first else {
+        check("kök klasör bulundu", false)
+        return
+    }
+    document.open(rootNode)
+
+    guard let folder = document.visibleChildren.first(where: { $0.isDirectory }) else {
+        check("hedef klasör bulundu", false)
+        return
+    }
+
+    // Bir satırın üstüne bırakmak, dosyayı o klasörün içine koymalı. AppKit'in
+    // sürükleme bağlantısı gözle doğrulanıyor; buradaki, hedefin doğru
+    // hesaplandığı — asıl yanlış gidebilecek yer bu.
+    let dropped = root.appendingPathComponent("birakilan.txt")
+    try? "bırakıldı".write(to: dropped, atomically: true, encoding: .utf8)
+    do {
+        try await document.addFiles([dropped], into: folder)
+        let listing = try ArchiveReader.list(url: archive)
+        check("dosya bırakılan klasörün içine gitti",
+              listing.entries.contains { $0.path == "\(folder.path)/birakilan.txt" })
+        check("kökte kopyası oluşmadı",
+              !listing.entries.contains { $0.path == "birakilan.txt" })
+    } catch {
+        check("klasöre bırakma çalışıyor — \(error)", false)
+    }
+}
+
+@MainActor
 func run() async {
     print("── sarmalayıcıyı şeffaf açma")
     await wrapperChecks()
     print("\n── çoklu sürükleme")
     await dragChecks()
+    print("\n── klasör üstüne bırakma")
+    await dropChecks()
     print(fails == 0 ? "\nmodel katmanı: tamam" : "\n\(fails) BAŞARISIZ")
     exit(fails == 0 ? 0 : 1)
 }

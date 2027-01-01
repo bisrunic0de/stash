@@ -1,0 +1,562 @@
+<title>Stash Sağlamlaştırma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+  /* Serinin dördüncüsü: aynı vezin. Denetimin mavisi, onarımın yeşili,
+     ürünleşmenin moru — ve bu sefer yük altındaki metalin rengi. */
+  :root {
+    --ground:   #ECEDEF;
+    --surface:  #FFFFFF;
+    --ink:      #15171B;
+    --muted:    #5D636D;
+    --line:     #D5D8DD;
+    --line-soft:#E6E8EC;
+    --accent:   #7A5214;
+    --accent-w: #F6EEDC;
+    --crit:     #A3301C;
+    --crit-w:   #FAE8E4;
+    --ok:       #1F6B46;
+    --ok-w:     #E3F1E9;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:   #111316;
+      --surface:  #191C21;
+      --ink:      #E8EAEE;
+      --muted:    #99A0AB;
+      --line:     #2B2F36;
+      --line-soft:#20242A;
+      --accent:   #E0B050;
+      --accent-w: #2A2211;
+      --crit:     #F2907C;
+      --crit-w:   #2D1814;
+      --ok:       #5ED19B;
+      --ok-w:     #10251B;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:   #111316;
+    --surface:  #191C21;
+    --ink:      #E8EAEE;
+    --muted:    #99A0AB;
+    --line:     #2B2F36;
+    --line-soft:#20242A;
+    --accent:   #E0B050;
+    --accent-w: #2A2211;
+    --crit:     #F2907C;
+    --crit-w:   #2D1814;
+    --ok:       #5ED19B;
+    --ok-w:     #10251B;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.62;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 0 24px 96px; }
+
+  .masthead { padding: 64px 0 28px; border-bottom: 2px solid var(--ink); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(42px, 7.6vw, 72px);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .kicker {
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--muted);
+    margin: 16px 0 0;
+    max-width: 60ch;
+    text-wrap: balance;
+  }
+
+  .verdict { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .tag.good { color: var(--ok); background: var(--ok-w); border-color: transparent; }
+  .tag.note { color: var(--accent); background: var(--accent-w); border-color: transparent; }
+
+  .counters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .counter { background: var(--surface); padding: 18px 16px; }
+  .counter .n {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1.1;
+  }
+  .counter .was {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: block;
+    margin-top: 4px;
+  }
+  .counter .l {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 6px;
+  }
+  @media (max-width: 620px) { .counters { grid-template-columns: repeat(2, 1fr); } }
+
+  section { margin-top: 64px; }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 34px);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+
+  p { margin: 0 0 16px; max-width: 68ch; }
+  p:last-child { margin-bottom: 0; }
+  .lede { font-size: 19px; }
+  strong { font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--accent-w);
+    color: var(--ink);
+    padding: 1px 5px;
+    border-radius: 2px;
+    word-break: break-word;
+  }
+
+  .ledger { border-top: 1px solid var(--ink); margin-top: 28px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    gap: 24px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .row .gutter { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
+  .rank {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 26px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1;
+  }
+  .state {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    font-weight: 600;
+    color: var(--ok);
+    background: var(--ok-w);
+  }
+  .row h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+  .row p { font-size: 16.5px; }
+  .meta {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.7;
+    word-break: break-word;
+  }
+  .meta b {
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1fr; gap: 10px; }
+    .row .gutter { display: flex; align-items: center; gap: 12px; padding-top: 0; }
+    .state { margin-top: 0; }
+  }
+
+  .proof {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    margin: 14px 0 0;
+    overflow-x: auto;
+  }
+  .proof pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 0;
+    color: var(--ink);
+    white-space: pre;
+  }
+  .proof .cmt { color: var(--muted); }
+  .proof .ok { color: var(--ok); font-weight: 600; }
+  .proof .bad { color: var(--crit); font-weight: 600; }
+
+  table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 24px;
+    font-size: 16px;
+  }
+  table.grid th, table.grid td {
+    text-align: left;
+    vertical-align: top;
+    padding: 12px 14px 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  table.grid th {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--ink);
+  }
+  table.grid td:first-child {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    white-space: nowrap;
+    width: 48px;
+  }
+
+  .minor { border-top: 1px solid var(--line); margin-top: 24px; }
+  .minor-item {
+    display: grid;
+    grid-template-columns: 1fr 230px;
+    gap: 20px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line-soft);
+    align-items: baseline;
+  }
+  .minor-item span:first-child { font-size: 16px; }
+  .minor-item .where {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    word-break: break-word;
+  }
+  @media (max-width: 620px) {
+    .minor-item { grid-template-columns: 1fr; gap: 4px; }
+    .minor-item .where { text-align: left; }
+  }
+
+  .steps {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .step { background: var(--surface); padding: 28px 26px; }
+  .step.done { background: var(--ok-w); }
+  .step-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+  .step-n {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .step h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 23px;
+    letter-spacing: -0.015em;
+    margin: 0;
+    flex: 1 1 240px;
+  }
+  .step .when { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .step ul { margin: 0; padding-left: 20px; }
+  .step li { margin-bottom: 7px; font-size: 16.5px; }
+  .step li::marker { color: var(--accent); }
+  .gate {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .gate b { color: var(--ink); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .colophon {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 2px solid var(--ink);
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .colophon p { max-width: 72ch; }
+
+  a { color: var(--accent); }
+  a:focus-visible, :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Tam proje denetimi · 1 Ocak 2027 · serinin dördüncüsü</p>
+    <h1>Stash Sağlamlaştırma</h1>
+    <p class="kicker">Baştan sona okundu: 11 hata, 8 performans sorunu, 40 eşzamanlılık uyarısı. Hepsi kapatıldı. En önemlisini okumak değil, uygulamayı çalıştırmak buldu.</p>
+    <div class="verdict">
+      <span class="tag good">19 bulgu kapandı</span>
+      <span class="tag good">84 + 20 test</span>
+      <span class="tag good">0 eşzamanlılık uyarısı</span>
+      <span class="tag note">Adım 2 kapısı imzalandı</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="counters">
+      <div class="counter"><span class="n">84</span><span class="was">← 74</span><span class="l">çekirdek testi</span></div>
+      <div class="counter"><span class="n">0</span><span class="was">← 40</span><span class="l">Swift 6 uyarısı</span></div>
+      <div class="counter"><span class="n">4.795</span><span class="was">← 4.230</span><span class="l">satır Swift</span></div>
+      <div class="counter"><span class="n">4/4</span><span class="was">← 1/4</span><span class="l">kitaplık hedefi doğru</span></div>
+    </div>
+    <p class="meta"><b>Serideki yeri</b> — denetim teşhisti, onarım düzeltmeydi, <em>İki Dilde</em> ürünleşmeydi. Bu dördüncüsü bir şeyi inşa etmiyor: üç turun ardından kalan her şeyi arıyor. Önceki üç rapor olduğu gibi duruyor.</p>
+  </section>
+
+  <section>
+    <h2>Bulguların kaynağı</h2>
+    <p class="section-title">Hataların çoğu kendi yeni kodumuzdaydı</p>
+    <p class="lede">Bu denetimin rahatsız edici yanı şu: 11 hatanın 6'sı son iki turda <em>eklenen</em> koddaydı. Çoklu sürükleme, dil seçimi, adları gizleme — üçü de yeni, üçü de hata taşıyordu. Yeni kod en az sınanmış koddur, ve bir özelliği bitirmek onu doğru yapmakla aynı şey değil.</p>
+    <p>İkinci ve daha önemli yanı: <strong>en ciddi bulguyu okuyarak bulamadım.</strong> Kodun tamamını okudum, eşzamanlılık denetçisini koşturdum, ilerleme geri çağrısının saniyede kaç kez tetiklendiğini ölçtüm — ve uygulamanın macOS 14 desteklediği iddiasının yanlış olduğunu göremedim. Onu, kullanıcının <code>make run</code> yazıp çıktıya bakması ortaya çıkardı.</p>
+  </section>
+
+  <section>
+    <h2>Okumanın bulamadığı</h2>
+    <p class="section-title">Uygulama desteklemediği bir macOS sürümünü ilan ediyordu</p>
+    <p><code>make run</code> çıktısında yüzlerce satır vardı ve hepsi aynı şeyi söylüyordu:</p>
+    <div class="proof"><pre>ld: warning: object file (liblzma.a[...]) was built for newer 'macOS'
+    version (<span class="bad">26.0</span>) than being linked (14.0)</pre></div>
+    <p>Derleme betiği xz, zstd ve lz4'ü kaynaktan derlemiyor, <strong>Homebrew'dan hazır kopyalıyordu</strong>. Homebrew ise onları kurulu olduğu makinenin macOS sürümüne göre derler. Sonuç: <code>Info.plist</code>'te "macOS 14.0 yeter" yazan, ama içinde 26.0 için derlenmiş nesneler taşıyan bir ikili.</p>
+    <p>Bu hata geliştirme makinesinde <em>hiçbir şekilde görünmez</em>. Başka birinin eski Mac'inde görünür — yani tam olarak Adım 3'te, dağıtıma çıkıldığında.</p>
+    <div class="proof"><pre><span class="cmt">// önce</span>          <span class="cmt">// sonra</span>
+libarchive  14.0   libarchive  <span class="ok">14.0</span>
+liblzma     26.0   liblzma     <span class="ok">14.0</span>
+libzstd     26.0   libzstd     <span class="ok">14.0</span>
+liblz4      15.0   liblz4      <span class="ok">14.0</span>
+
+bağlayıcı uyarısı: yüzlerce  →  <span class="ok">0</span></pre></div>
+    <p>Üçü de artık tek bir dağıtım hedefiyle kaynaktan derleniyor ve betik sonunda her kitaplığı denetleyip uymayan varsa duruyor. Yan fayda: <code>brew install xz zstd lz4</code> artık gerekmiyor, yalnızca <code>xcodegen</code>.</p>
+    <p>İkinci bir şey de buradan çıktı: proje dizini artık boşluk içeren bir yolda (<code>Belgeler - Unknown</code>) ve autotools boşluklu yoldan derleyemiyor — <em>"Libtool does not cope well with whitespace"</em>. Betik artık her şeyi boşluksuz geçici bir dizinde derleyip bitmiş ürünü kopyalıyor, yani proje nerede durursa dursun çalışıyor.</p>
+  </section>
+
+  <section>
+    <h2>Hatalar</h2>
+    <p class="section-title">Onbiri de kapandı</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">01</span><span class="state">Kapandı</span></div>
+        <div>
+          <h3>Çoklu sürükleme ilk dosyadan sonra bozuluyordu</h3>
+          <p>Sürükleme raportörü görünümün gövdesinde kuruluyordu, yani <strong>her yeniden çizimde yeni bir nesne</strong>. Zincir şöyle kırılıyordu: birinci dosya ilerleme bildiriyor → görünüm yeniden çiziliyor → raportör değişiyor → ikinci dosya kendi sayacı ve <em>kendi iptal jetonu</em> olan başka bir nesneyi buluyor.</p>
+          <p>Görünen sonucu: ilerleme sayfası birinci dosyadan sonra kapanıp ikincide yeniden açılıyor, ve İptal düğmesi tüm sürüklemeyi değil yalnızca o an yazılan dosyayı durduruyordu. Raportör artık pencere başına bir tane.</p>
+          <p class="meta"><b>Yer</b> UI/ArchiveBrowserView.swift · UI/ArchiveTable.swift</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">02</span><span class="state">Kapandı</span></div>
+        <div>
+          <h3>Dil değiştirmek uygulamayı kaybettirebiliyordu</h3>
+          <p>Yeniden başlatma, yeni kopyanın açılıp açılmadığına bakmadan eskisini kapatıyordu. Açılamazsa kullanıcı dil değiştirmek isterken uygulamayı tümden kaybediyordu — açık pencereleriyle birlikte. Artık sonuç denetleniyor ve başarısızlıkta "dil seçiminiz kaydedildi, bir dahaki açışınızda geçerli olacak" deniyor.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">03</span><span class="state">Kapandı</span></div>
+        <div>
+          <h3>İki kopya aynı geçici klasör için yarışıyordu</h3>
+          <p>Dil değişiminde Stash kısa süre iki kopya hâlinde yaşıyor. Yeni kopya açılırken geçici klasörün <em>tamamını</em> süpürüyordu — eski kopyanın hâlâ okuduğu, adları gizlenmiş bir arşivin <strong>şifresi çözülmüş kopyası</strong> dahil.</p>
+          <p>Klasör artık süreç başına ayrı, ve süpürme yalnızca ölü süreçlere ait olanları siliyor. Çıkışta da kendi klasörünü temizliyor, yani çözülmüş dosyalar oturumdan uzun yaşamıyor.</p>
+          <div class="proof"><pre>  <span class="ok">ok</span>   çalışan oturumun klasörü duruyor
+  <span class="ok">ok</span>   ölü oturumun klasörü silindi
+  <span class="ok">ok</span>   clearSession kendi klasörünü siliyor</pre></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">04</span><span class="state">Kapandı</span></div>
+        <div>
+          <h3>Kasıtlı hazırlanmış bir arşiv uygulamayı çökertebilirdi</h3>
+          <p>Ağaç kurulumu ve boyut toplama özyinelemeliydi, derinliğe ise arşivi yazan karar veriyor. Binlerce kat iç içe klasör içeren bir dosya yığını taşırırdı — saldırganın seçtiği bir çökme, ki bunlar karşılanacak en kötü türdendir. İkisi de açık yığınla yeniden yazıldı ve <strong>5000 kat derinlikle test edildi</strong>.</p>
+        </div>
+      </div>
+
+    </div>
+
+    <table class="grid">
+      <tr><th></th><th>kalan yedi hata</th></tr>
+      <tr><td>05</td><td>Sarmalayıcı açılırken hata olursa <strong>çözülmüş dosyalar diskte kalıyordu</strong> — artık <code>catch</code> içinde siliniyor.</td></tr>
+      <tr><td>06</td><td>Finder'ın "Buraya çıkar"ı belgeyi yüklemediği için adları gizlenmiş arşivlerde yanlış katmanla çalışıyordu.</td></tr>
+      <tr><td>07</td><td>Sürükleme hedefinde koşulsuz <code>removeItem</code> vardı; artık atomik <code>replaceItemAt</code>.</td></tr>
+      <tr><td>08</td><td>Düz <code>.tar</code> açılıyor ama düzenlenemiyordu. Artık yazılabilir biçim — oluşturulabiliyor, eklenebiliyor, silinebiliyor.</td></tr>
+      <tr><td>09</td><td>Bozuk bir şifreli arşiv "parola yanlış" diyordu. Ayıramadığımızı ayırmıyoruz artık: <em>"parola yanlış olabilir, ya da dosya bozuk"</em>.</td></tr>
+      <tr><td>10</td><td>Finder'da klasör boşluğuna sağ tıkta boş bir "Stash" alt menüsü çıkıyordu.</td></tr>
+      <tr><td>11</td><td><code>descendantPaths</code> yalnızca testlerde kullanılan ölü koddu; kaldırıldı.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Performans</h2>
+    <p class="section-title">Sekiz sorunun kökü ölçülerek bulundu</p>
+    <p>Birkaçının kaynağı aynıydı, o yüzden önce onu ölçtüm: <strong>ilerleme geri çağrısı saniyede ~21.500 kez tetikleniyor.</strong> Bu sayı olmadan aşağıdakilerin hangisinin önemli olduğu tahmin olurdu.</p>
+
+    <table class="grid">
+      <tr><th></th><th>sorun ve düzeltme</th></tr>
+      <tr><td>P1</td><td><strong>Tablo her çizimde tamamen yeniden yükleniyordu.</strong> İlerleme yukarıdaki hızda geldiği için bu, her işlem boyunca saniyede defalarca tüm tabloyu yeniden kurmak demekti. Artık belge bir sürüm sayacı tutuyor; tablo yalnızca içerik gerçekten değiştiğinde yükleniyor, menü ve seçim de ayrı denetimden geçiyor.</td></tr>
+      <tr><td>P2</td><td><strong>Arama her çizimde tüm ağacı dolaşıp sıralıyordu.</strong> Arama metni ve sonuçları görünümden belgeye taşınıp önbelleğe alındı — tarama artık kare başına değil değişiklik başına.</td></tr>
+      <tr><td>P3</td><td><strong>Tabloda hücre yeniden kullanımı yoktu.</strong> Her satır için yeni görünümler ve yeni kısıtlar üretiliyordu — <code>NSTableView</code>'ın tüm performans modeli tam olarak bunu önlemek üzerine kurulu. <code>makeView(withIdentifier:)</code> eklendi.</td></tr>
+      <tr><td>P4</td><td><strong>Sürüklemede geri çağrı başına bir görev açılıyordu</strong> — saniyede ~21.500 görev ana aktöre yığılıyordu. Üstelik sırasız oldukları için ilerleme çubuğu geri gidebiliyordu. Artık aynı anda en fazla bir sıçrama uçuyor ve en güncel değeri gösteriyor.</td></tr>
+      <tr><td>P5</td><td>Sıkıştırmada <strong>dosya başına <code>realpath</code></strong> çağrılıyordu; kök zaten kanonik olduğu için gereksizdi.</td></tr>
+      <tr><td>P6</td><td>Düzenleme öncesi <strong>tam bir liste geçişi</strong> yapılıyordu. Şifreleme kontrolü artık zaten açık olan okuyucuya girdi başına iki C çağrısıyla soruluyor.</td></tr>
+      <tr><td>P7</td><td>Durum çubuğu arşivi <strong>her çizimde <code>stat</code></strong> ediyordu; boyut yüklemede bir kez okunuyor.</td></tr>
+      <tr><td>P8</td><td>Seçim eşleştirmesi seçim kümesini tarıyordu; artık yolun kendi atalarına bakıyor — maliyet seçim boyutu değil yol derinliği.</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Swift 6</h2>
+    <p class="section-title">Kırk uyarıdan sıfıra</p>
+    <p>Tam eşzamanlılık denetimiyle tarayınca 40 uyarı çıktı; hepsi Swift 6 dil kipinde <strong>hata</strong> olurdu. Neredeyse tamamı tek bir desende toplanıyordu: arka plandan ana iş parçacığına geçip <code>NSAlert</code> kuran kod, derleyiciye bunu söylemiyordu.</p>
+    <p><code>onMainThread</code> artık <code>@MainActor</code> closure alıp <code>assumeIsolated</code> kullanıyor — dispatch'in zaten garanti ettiği şeyin dürüst yazımı. Tablo koordinatörü ana aktöre ait oldu; yalnızca dosya sözü geri çağrıları dışarıda, ve ihtiyaç duydukları her şey sürükleme anında yakalanıyor.</p>
+    <p class="meta"><b>Not</b> `Core/` en başından beri temizdi ve öyle kaldı. Borç tamamen arayüz katmanındaydı.</p>
+  </section>
+
+  <section>
+    <h2>Yol haritası</h2>
+    <p class="section-title">İki adım kapalı, üçüncüsü sırada</p>
+
+    <div class="steps">
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 1</span>
+          <h3>Hiçbir işlem sessizce yanlış sonuç vermesin</h3>
+          <span class="when">tamamlandı</span>
+        </div>
+        <div class="gate"><b>Kapı — geçildi</b><br>Beş kritik bulgunun beşi kapandı.</div>
+      </div>
+
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 2</span>
+          <h3>Türkçe/İngilizce, geri bildirim veren, tamamlanmış bir uygulama</h3>
+          <span class="when">tamamlandı</span>
+        </div>
+        <div class="gate"><b>Kapı — tamamen imzalandı</b><br>Yapı tarafı ölçülmüştü; kalan yarısı olan görsel doğrulamayı kullanıcı yaptı ve geçti. Bu denetimin 19 bulgusu da üstüne kapandı.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 3</span>
+          <h3>İmzalı, notarize, güncellenebilir dağıtım</h3>
+          <span class="when">sıradaki · ~1–2 hafta · Apple hesabı gerekir</span>
+        </div>
+        <ul>
+          <li>Developer ID → <code>codesign</code> → <code>notarytool</code> → <code>stapler</code>. Bu adım senin Apple kimliğini gerektiriyor.</li>
+          <li>DMG paketi, güncelleme kanalı, sürüm etiketleme.</li>
+          <li>GitHub Actions: her push'ta derleme, iki test paketi ve çeviri denetimi.</li>
+          <li>Gizlilik politikası, ekran görüntüleri, mağaza metinleri.</li>
+          <li>Karar: App Store mu, doğrudan dağıtım mı?</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Temiz bir Mac'te indirilen DMG uyarısız açılıyor · Finder eklentisi kurulumdan sonra kendiliğinden görünüyor.</div>
+      </div>
+    </div>
+
+    <div class="minor" style="margin-top:36px">
+      <div class="minor-item"><span><strong>Adım 3 sonrasına bilinçli bırakılan:</strong> gerçek <code>.7z</code> şifreleme. 7-Zip ikilisini gömmek gerekiyor; imza hattı kurulmadan başlanırsa imzalama işi iki kez yapılır.</span><span class="where">karar verildi</span></div>
+      <div class="minor-item"><span>Kaynak dosyalar bulut eşitlemesinin içinde duruyor. Şu an çalışıyor ve yedeklenmiş oluyor, ama eşitleme yer açmak için dosyaları buluta çekerse tuhaf derleme hataları görünebilir.</span><span class="where">proje konumu</span></div>
+    </div>
+  </section>
+
+  <div class="colophon">
+    <p><strong>Doğrulama yöntemi.</strong> 30 kaynak dosyanın tamamı okundu; eşzamanlılık denetçisi tam kipte koşturuldu; ilerleme geri çağrısının frekansı gerçek bir arşivle ölçüldü. Her düzeltme için test yazıldı: çekirdek paketi 74'ten 84 kontrole çıktı, model paketi 20'de kaldı, çeviri denetimi 134 metni iki yönlü tarıyor. Dört yeni kontrol doğrudan bu turun hatalarını hedefliyor — düz TAR düzenleme, 5000 kat derinlik, geçici klasör süpürmesi. Görsel doğrulama kullanıcı tarafından yapıldı ve geçti. Dağıtım hedefi denetimi artık derleme betiğinin kendi içinde ve uymayan kitaplık varsa <code>make</code> duruyor.</p>
+  </div>
+
+</div>

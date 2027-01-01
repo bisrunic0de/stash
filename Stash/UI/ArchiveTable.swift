@@ -14,6 +14,9 @@ import UniformTypeIdentifiers
 struct ArchiveTable: NSViewRepresentable {
 
     var nodes: [ArchiveNode]
+    /// Changes only when `nodes` becomes a different list. A redraw alone is not
+    /// a reason to rebuild the table, and redraws arrive at progress speed.
+    var contentVersion: Int
     @Binding var selection: Set<ArchiveNode.ID>
     /// Search results come from all over the archive, so they show their full path.
     var showsFullPath: Bool
@@ -23,6 +26,9 @@ struct ArchiveTable: NSViewRepresentable {
     var onOpen: (ArchiveNode) -> Void
     var onExtract: () -> Void
     var onDelete: () -> Void
+    /// Files dropped onto the list. A folder row means "inside that folder"; a
+    /// drop anywhere else means the folder currently being shown.
+    var onDropFiles: ([URL], ArchiveNode?) -> Void
     /// Reports drag extraction so the window can show progress and offer cancel.
     var dragReporter: DragReporter
 
@@ -76,6 +82,9 @@ struct ArchiveTable: NSViewRepresentable {
         // Copy only, and only outside the app: dropping rows back into the table
         // would mean nothing.
         table.setDraggingSourceOperationMask(.copy, forLocal: false)
+        // The other direction: files from Finder land in the archive, and landing
+        // them on a folder row puts them inside it.
+        table.registerForDraggedTypes([.fileURL])
 
         let scroll = NSScrollView()
         scroll.documentView = table
@@ -90,11 +99,20 @@ struct ArchiveTable: NSViewRepresentable {
         coordinator.apply(self)
 
         guard let table = scroll.documentView as? NSTableView else { return }
-        table.menu = coordinator.makeMenu()
-        table.reloadData()
+
+        // Reloading throws away every row view and rebuilds it. Doing that on
+        // each redraw meant rebuilding the whole table many times a second for
+        // the duration of any operation, because progress updates redraw.
+        if coordinator.adopt(contentVersion: contentVersion) {
+            table.reloadData()
+        }
+        if coordinator.adopt(canEdit: canEdit) {
+            table.menu = coordinator.makeMenu()
+        }
 
         // Push the selection down only when it actually differs, or every reload
         // would fight whatever the user just clicked.
+        guard coordinator.adopt(selection: selection) else { return }
         let wanted = IndexSet(nodes.enumerated()
             .filter { selection.contains($0.element.id) }
             .map(\.offset))
@@ -109,6 +127,7 @@ struct ArchiveTable: NSViewRepresentable {
 
     // MARK: - Coordinator
 
+    @MainActor
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate,
                              NSFilePromiseProviderDelegate {
 
@@ -116,13 +135,29 @@ struct ArchiveTable: NSViewRepresentable {
         weak var table: NSTableView?
         var isSyncing = false
 
-        /// Promises are fulfilled here, one at a time, off the main thread.
-        private let queue: OperationQueue = {
-            let queue = OperationQueue()
-            queue.maxConcurrentOperationCount = 1
-            queue.qualityOfService = .userInitiated
-            return queue
-        }()
+        private var shownVersion: Int?
+        private var shownCanEdit: Bool?
+        private var shownSelection: Set<ArchiveNode.ID>?
+
+        /// Each of these answers "is this actually new?", so the expensive part
+        /// runs on change rather than on every redraw.
+        func adopt(contentVersion: Int) -> Bool {
+            guard shownVersion != contentVersion else { return false }
+            shownVersion = contentVersion
+            return true
+        }
+
+        func adopt(canEdit: Bool) -> Bool {
+            guard shownCanEdit != canEdit else { return false }
+            shownCanEdit = canEdit
+            return true
+        }
+
+        func adopt(selection: Set<ArchiveNode.ID>) -> Bool {
+            guard shownSelection != selection else { return false }
+            shownSelection = selection
+            return true
+        }
 
         init(_ view: ArchiveTable) {
             self.view = view
@@ -138,6 +173,12 @@ struct ArchiveTable: NSViewRepresentable {
 
         func numberOfRows(in tableView: NSTableView) -> Int { view.nodes.count }
 
+        /// A name cell keeps its lock badge around and hides it, so the whole cell
+        /// can be reused for a row that does not need one.
+        final class NameCell: NSTableCellView {
+            let lock = NSImageView()
+        }
+
         func tableView(_ tableView: NSTableView,
                        viewFor tableColumn: NSTableColumn?,
                        row: Int) -> NSView? {
@@ -145,71 +186,105 @@ struct ArchiveTable: NSViewRepresentable {
                   let raw = tableColumn?.identifier.rawValue,
                   let column = Column(rawValue: raw) else { return nil }
 
-            let cell = NSTableCellView()
+            // Reuse is the whole point of NSTableView. Building a fresh cell with
+            // fresh subviews and fresh Auto Layout constraints for every row on
+            // every pass — which is what this did — allocates thousands of views
+            // for one scroll through a large archive.
+            let identifier = NSUserInterfaceItemIdentifier(raw)
+
+            switch column {
+            case .name:
+                let cell = (tableView.makeView(withIdentifier: identifier, owner: nil) as? NameCell)
+                    ?? makeNameCell(identifier: identifier)
+                cell.imageView?.image = NSImage(systemSymbolName: node.isDirectory ? "folder.fill" : "doc",
+                                                accessibilityDescription: nil)
+                cell.imageView?.contentTintColor = node.isDirectory ? .controlAccentColor : .secondaryLabelColor
+                cell.textField?.stringValue = view.showsFullPath ? node.path : node.name
+                cell.lock.isHidden = !node.isEncrypted
+                return cell
+
+            case .size, .date, .kind:
+                let cell = (tableView.makeView(withIdentifier: identifier, owner: nil) as? NSTableCellView)
+                    ?? makeTextCell(identifier: identifier, column: column)
+                cell.textField?.stringValue = text(for: node, in: column)
+                return cell
+            }
+        }
+
+        private func text(for node: ArchiveNode, in column: Column) -> String {
+            switch column {
+            case .name: return node.name
+            case .size: return node.isDirectory && node.size == 0 ? "—" : Format.size(node.size)
+            case .date: return Format.date(node.modificationDate)
+            case .kind:
+                return node.isDirectory
+                    ? String(localized: "Klasör")
+                    : (node.name as NSString).pathExtension.uppercased()
+            }
+        }
+
+        private func makeLabel() -> NSTextField {
             let label = NSTextField(labelWithString: "")
             label.lineBreakMode = .byTruncatingMiddle
             label.font = .systemFont(ofSize: NSFont.smallSystemFontSize + 1)
             label.translatesAutoresizingMaskIntoConstraints = false
+            return label
+        }
+
+        private func makeNameCell(identifier: NSUserInterfaceItemIdentifier) -> NameCell {
+            let cell = NameCell()
+            cell.identifier = identifier
+
+            let icon = NSImageView()
+            icon.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(icon)
+            cell.imageView = icon
+
+            let label = makeLabel()
+            cell.addSubview(label)
+            cell.textField = label
+
+            cell.lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)
+            cell.lock.contentTintColor = .secondaryLabelColor
+            cell.lock.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(cell.lock)
+
+            NSLayoutConstraint.activate([
+                icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+                icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                icon.widthAnchor.constraint(equalToConstant: 16),
+
+                label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6),
+                label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+
+                cell.lock.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 4),
+                cell.lock.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                cell.lock.widthAnchor.constraint(equalToConstant: 11),
+                cell.lock.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -4),
+            ])
+            return cell
+        }
+
+        private func makeTextCell(identifier: NSUserInterfaceItemIdentifier,
+                                  column: Column) -> NSTableCellView {
+            let cell = NSTableCellView()
+            cell.identifier = identifier
+
+            let label = makeLabel()
+            label.textColor = .secondaryLabelColor
+            if column == .size {
+                label.alignment = .right
+                label.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize + 1,
+                                                        weight: .regular)
+            }
             cell.addSubview(label)
             cell.textField = label
 
             NSLayoutConstraint.activate([
-                label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
                 label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -4),
+                label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
             ])
-
-            switch column {
-            case .name:
-                let icon = NSImageView()
-                icon.image = NSImage(systemSymbolName: node.isDirectory ? "folder.fill" : "doc",
-                                     accessibilityDescription: nil)
-                icon.contentTintColor = node.isDirectory ? .controlAccentColor : .secondaryLabelColor
-                icon.translatesAutoresizingMaskIntoConstraints = false
-                cell.addSubview(icon)
-                cell.imageView = icon
-
-                label.stringValue = view.showsFullPath ? node.path : node.name
-                NSLayoutConstraint.activate([
-                    icon.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
-                    icon.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-                    icon.widthAnchor.constraint(equalToConstant: 16),
-                    label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 6),
-                ])
-
-                if node.isEncrypted {
-                    let lock = NSImageView()
-                    lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)
-                    lock.contentTintColor = .secondaryLabelColor
-                    lock.translatesAutoresizingMaskIntoConstraints = false
-                    cell.addSubview(lock)
-                    NSLayoutConstraint.activate([
-                        lock.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 4),
-                        lock.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-                        lock.widthAnchor.constraint(equalToConstant: 11),
-                    ])
-                }
-
-            case .size:
-                label.stringValue = node.isDirectory && node.size == 0 ? "—" : Format.size(node.size)
-                label.textColor = .secondaryLabelColor
-                label.alignment = .right
-                label.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize + 1,
-                                                        weight: .regular)
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4).isActive = true
-
-            case .date:
-                label.stringValue = Format.date(node.modificationDate)
-                label.textColor = .secondaryLabelColor
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4).isActive = true
-
-            case .kind:
-                label.stringValue = node.isDirectory
-                    ? String(localized: "Klasör")
-                    : (node.name as NSString).pathExtension.uppercased()
-                label.textColor = .secondaryLabelColor
-                label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4).isActive = true
-            }
-
             return cell
         }
 
@@ -256,6 +331,9 @@ struct ArchiveTable: NSViewRepresentable {
             var name: String
             var archiveURL: URL
             var password: String?
+            /// Carried along rather than read back off the view: the promise is
+            /// fulfilled on a background queue, where the view is out of reach.
+            var reporter: DragReporter
         }
 
         func tableView(_ tableView: NSTableView,
@@ -272,30 +350,64 @@ struct ArchiveTable: NSViewRepresentable {
             provider.userInfo = Promise(entryPath: node.path,
                                         name: node.name,
                                         archiveURL: view.archiveURL,
-                                        password: view.password)
+                                        password: view.password,
+                                        reporter: view.dragReporter)
             return provider
+        }
+
+        // MARK: Accepting drops
+
+        func tableView(_ tableView: NSTableView,
+                       validateDrop info: NSDraggingInfo,
+                       proposedRow row: Int,
+                       proposedDropOperation dropOperation: NSTableView.DropOperation)
+        -> NSDragOperation {
+            guard view.canEdit, info.draggingSource == nil else { return [] }
+
+            // Landing between two rows means nothing in an archive — there is no
+            // order to insert into — so those drops are redirected to the folder
+            // as a whole.
+            if dropOperation == .on, let node = node(at: row), node.isDirectory {
+                return .copy
+            }
+            tableView.setDropRow(-1, dropOperation: .on)
+            return .copy
+        }
+
+        func tableView(_ tableView: NSTableView,
+                       acceptDrop info: NSDraggingInfo,
+                       row: Int,
+                       dropOperation: NSTableView.DropOperation) -> Bool {
+            let urls = info.draggingPasteboard.readObjects(
+                forClasses: [NSURL.self],
+                options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+            guard !urls.isEmpty else { return false }
+
+            let destination = dropOperation == .on ? node(at: row) : nil
+            view.onDropFiles(urls, destination?.isDirectory == true ? destination : nil)
+            return true
         }
 
         // MARK: Promise fulfilment
 
-        func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
-                                 fileNameForType fileType: String) -> String {
+        nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
+                                             fileNameForType fileType: String) -> String {
             (filePromiseProvider.userInfo as? Promise)?.name ?? String(localized: "dosya")
         }
 
-        func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
-            queue
+        nonisolated func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
+            promiseQueue
         }
 
-        func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
-                                 writePromiseTo url: URL,
-                                 completionHandler: @escaping (Error?) -> Void) {
+        nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
+                                             writePromiseTo url: URL,
+                                             completionHandler: @escaping (Error?) -> Void) {
             guard let promise = filePromiseProvider.userInfo as? Promise else {
                 completionHandler(ArchiveError.readFailed(String(localized: "sürükleme bilgisi kayıp")))
                 return
             }
 
-            let reporter = view.dragReporter
+            let reporter = promise.reporter
             let token = reporter.begin(promise.name)
 
             do {
@@ -311,8 +423,14 @@ struct ArchiveTable: NSViewRepresentable {
                 }
 
                 let produced = scratch.appendingPathComponent(promise.entryPath)
-                try? FileManager.default.removeItem(at: url)
-                try FileManager.default.moveItem(at: produced, to: url)
+                // The drop target names this path, so writing there is expected —
+                // but deleting first and then moving leaves a hole if the move
+                // fails. `replaceItemAt` only replaces once the new file is ready.
+                if FileManager.default.fileExists(atPath: url.path) {
+                    _ = try FileManager.default.replaceItemAt(url, withItemAt: produced)
+                } else {
+                    try FileManager.default.moveItem(at: produced, to: url)
+                }
                 reporter.finish()
                 completionHandler(nil)
             } catch {
@@ -323,12 +441,29 @@ struct ArchiveTable: NSViewRepresentable {
     }
 }
 
+/// Promises are fulfilled here, one at a time, off the main thread.
+///
+/// A plain global because the queue has to be reachable from the promise
+/// callbacks, which run outside the main actor by design.
+private let promiseQueue: OperationQueue = {
+    let queue = OperationQueue()
+    queue.maxConcurrentOperationCount = 1
+    queue.qualityOfService = .userInitiated
+    return queue
+}()
+
 /// Carries drag extraction back to the window that started it.
 ///
 /// Promises are fulfilled off the main thread and one drag of several rows means
 /// several calls, so the reporter counts them: the progress sheet appears on the
 /// first and closes after the last. Before this, dragging a large file out showed
 /// nothing at all and could not be stopped — the drop target simply waited.
+///
+/// One instance has to serve a whole drag. It used to be built inline in the
+/// view's body, which meant the first file's own progress update redrew the view
+/// and replaced the reporter underneath the drag: the second file then counted
+/// against a fresh object with a fresh cancellation token, so the sheet closed
+/// after one file and Cancel only stopped whichever file was being written.
 final class DragReporter: @unchecked Sendable {
 
     private let lock = NSLock()
@@ -336,8 +471,21 @@ final class DragReporter: @unchecked Sendable {
     private var token = ArchiveCancellation()
     private weak var document: ArchiveDocument?
 
-    init(document: ArchiveDocument?) {
+    /// Latest progress not yet shown, and whether a hop to the main actor is
+    /// already on its way to show it.
+    private var pending: ArchiveProgress?
+    private var hopScheduled = false
+
+    @MainActor
+    func attach(to document: ArchiveDocument) {
+        lock.lock()
         self.document = document
+        lock.unlock()
+    }
+
+    private var currentDocument: ArchiveDocument? {
+        lock.lock(); defer { lock.unlock() }
+        return document
     }
 
     /// Announces one promise and hands back the token that cancels the whole drag.
@@ -348,19 +496,44 @@ final class DragReporter: @unchecked Sendable {
         active += 1
         let current = token
         let first = active == 1
+        let target = document
         lock.unlock()
 
         if first {
-            Task { @MainActor [weak document] in
-                document?.beginDragActivity(name, cancellation: current)
+            Task { @MainActor in
+                target?.beginDragActivity(name, cancellation: current)
             }
         }
         return current
     }
 
+    /// Coalesces progress instead of forwarding every report.
+    ///
+    /// `ArchiveReader` calls back once per data block — measured at roughly
+    /// twenty thousand times a second. A `Task` per call floods the main actor
+    /// with work it cannot use, and because those tasks are not ordered the bar
+    /// could even move backwards. At most one hop is ever in flight; it shows
+    /// whatever the newest value is when it lands.
     func report(_ progress: ArchiveProgress) {
-        Task { @MainActor [weak document] in
-            document?.updateDragActivity(progress)
+        lock.lock()
+        pending = progress
+        let needsHop = !hopScheduled
+        if needsHop { hopScheduled = true }
+        lock.unlock()
+
+        guard needsHop else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            // `withLock` rather than lock/unlock: holding a lock across an
+            // awaited boundary is what the scoped form exists to prevent, and
+            // the manual pair is an error under the Swift 6 language mode.
+            let (latest, target) = lock.withLock { () -> (ArchiveProgress?, ArchiveDocument?) in
+                let value = self.pending
+                self.pending = nil
+                self.hopScheduled = false
+                return (value, self.document)
+            }
+            if let latest { target?.updateDragActivity(latest) }
         }
     }
 
@@ -368,11 +541,12 @@ final class DragReporter: @unchecked Sendable {
         lock.lock()
         active = max(0, active - 1)
         let done = active == 0
+        let target = document
         lock.unlock()
 
         if done {
-            Task { @MainActor [weak document] in
-                document?.endDragActivity()
+            Task { @MainActor in
+                target?.endDragActivity()
             }
         }
     }
