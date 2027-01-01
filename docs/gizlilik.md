@@ -7,15 +7,22 @@
 Stash hiçbir veri toplamaz, hiçbir yere bir şey göndermez ve internete hiç
 bağlanmaz. Hesap açmanız gerekmez, çünkü hesap diye bir şey yoktur.
 
-Bu bir niyet beyanı değil, kodun doğrulanabilir bir özelliği: uygulama ağ
-işlevi içeren hiçbir sistem çerçevesine bağlanmıyor. Kendiniz bakabilirsiniz:
+Bu bir niyet beyanı değil, kodun doğrulanabilir bir özelliği. İki komutla
+kendiniz bakabilirsiniz:
 
 ```bash
 otool -L /Applications/Stash.app/Contents/MacOS/Stash
+nm -u  /Applications/Stash.app/Contents/MacOS/Stash | grep -ci URLSession
 ```
 
-Listede `Network`, `CFNetwork` veya benzeri bir çerçeve göremezsiniz. Kaynak
-kodunda da `URLSession` dahil hiçbir ağ çağrısı yoktur.
+Birincisinde `Network` veya `CFNetwork` göremezsiniz; ikincisi **0** döner —
+uygulama tek bir ağ sembolü bile kullanmıyor. Kaynak kodunda da `URLSession`
+dahil hiçbir ağ çağrısı yoktur.
+
+Dürüst olmak gerekirse: `Foundation` bağlı ve Foundation `URLSession`'ı
+*içerir*. Yani "ağ içeren hiçbir çerçeve bağlı değil" demek teknik olarak
+yanlış olurdu. Doğru olan şu: o yetenek hiç çağrılmıyor, ve ikinci komut bunu
+gösteriyor.
 
 Analitik, çökme raporlama, reklam kimliği ve üçüncü taraf SDK de yoktur.
 
@@ -28,10 +35,35 @@ yöneticisi doğası gereği dosyalarınızla çalışır. Yazdığı her şey �
 |---|---|---|
 | Çıkardığınız dosyalar, oluşturduğunuz arşivler | Sizin seçtiğiniz yere | Siz silersiniz |
 | Geçici çalışma alanı | `$TMPDIR/Stash-Scratch/<süreç no>/` | Uygulama kapanınca, ve her açılışta eski kalıntılar |
-| Açtığınız arşivlerin listesi | macOS'un "Son Kullanılanlar" kaydı | Finder → Son Kullanılanları Temizle |
-| Arayüz dili tercihiniz | Uygulamanın kendi ayarları | Uygulamayı silince |
+| Arayüz dili tercihiniz | `~/Library/Preferences/com.mfk.Stash.plist` | Aşağıdaki komutla |
+| **Arşiv seçerken son gittiğiniz klasör** | Aynı dosya, `NSOSPLastRootDirectory` | Aynı komutla |
+| Dosya seçme penceresinin boyutu | Aynı dosya | Aynı komutla |
+| Açtığınız arşivlerin listesi | Yalnızca çalışırken, bellekte | Dosya → Son Kullanılanlar → Menüyü Temizle |
 
 Başka hiçbir şey yazılmaz.
+
+Son iki satır açıklama istiyor, çünkü ikisi de ilk bakışta beklenmez.
+
+**Son gittiğiniz klasör.** Dosya seçme penceresini macOS yönetiyor ve en son
+hangi klasöre gittiğinizi kendi kendine ayar dosyasına yazıyor — Stash'in bir
+kararı değil, ama sonuçta diskte duran ve dosyalarınız hakkında bir şey söyleyen
+bir kayıt. Bu yüzden listede. Ayar dosyasının tamamını silmek için:
+
+```bash
+defaults delete com.mfk.Stash
+```
+
+Uygulamayı çöpe atmak bu dosyayı silmez; macOS hiçbir uygulamanın ayarlarını
+silmez. Tamamen temizlemek istiyorsanız yukarıdaki komut gerekiyor.
+
+**Açtığınız arşivlerin listesi.** Uygulama açtığınız her arşivi macOS'un "son
+belgeler" kaydına bildiriyor ve bunu Dosya → Son Kullanılanlar menüsünde
+görüyorsunuz. Ölçtüğümüz kadarıyla bu kayıt **diske düşmüyor**: bir arşiv açıp
+`~/Library` altında o dosyanın adını arattığımızda hiçbir şey bulamadık,
+`sharedfilelist` kayıtlarında da Stash görünmüyor. Yani liste uygulama kapanınca
+gidiyor. Yine de menüden temizleyebilmeniz için **Menüyü Temizle** var — çünkü
+göremediğiniz ve silemediğiniz bir geçmiş tutmak, hiçbir şey saklamadığını
+söyleyen bir programa yakışmaz.
 
 ### Geçici alan hakkında
 
@@ -69,8 +101,10 @@ izin ister. Stash bu izinleri yalnızca sizin gösterdiğiniz arşivi okumak ve
 sizin seçtiğiniz yere çıkarmak için kullanır. İzin kutusunda her birinin
 gerekçesi yazılıdır.
 
-Finder sağ tık eklentisi sandbox içinde çalışır ve hiçbir iş yapmaz: yalnızca
-seçtiğiniz dosyaların listesini ana uygulamaya iletir.
+Finder sağ tık eklentisi sandbox içinde çalışır ve dosyalarınızı okumaz.
+Yaptığı iki şey var: menüyü hangi klasörlerde göstereceğini bilmek için takılı
+disklerin listesini alır, ve siz bir komut seçtiğinizde seçtiğiniz dosyaların
+yollarını ana uygulamaya iletir. Dosyaların içeriğine hiç bakmaz.
 
 ## Çocuklar
 
@@ -85,7 +119,13 @@ bildirilir — sessizce yapılmaz.
 
 ## İletişim
 
-Soru veya itirazlarınız için: *(iletişim adresi eklenecek)*
+Soru, itiraz veya hata bildirimi için GitHub'daki sorun takibini kullanın:
+
+<https://github.com/bisrunic0de/stash/issues>
+
+Kaynak kodun tamamı aynı adreste. Yukarıdaki iddiaların hiçbirine inanmak
+zorunda değilsiniz — komutları çalıştırabilir, kodu okuyabilir, uygulamayı
+kendiniz derleyebilirsiniz.
 
 ---
 
@@ -98,16 +138,22 @@ Soru veya itirazlarınız için: *(iletişim adresi eklenecek)*
 Stash collects nothing, sends nothing anywhere, and never connects to the
 internet. There is no account to create, because there are no accounts.
 
-This is not a statement of intent but a verifiable property of the code: the
-app links against no system framework that provides networking. Check for
-yourself:
+This is not a statement of intent but a verifiable property of the code. Two
+commands let you check it yourself:
 
 ```bash
 otool -L /Applications/Stash.app/Contents/MacOS/Stash
+nm -u  /Applications/Stash.app/Contents/MacOS/Stash | grep -ci URLSession
 ```
 
-You will not find `Network`, `CFNetwork` or anything like them. The source
-contains no networking calls, `URLSession` included.
+The first shows no `Network` and no `CFNetwork`; the second returns **0** — the
+app does not use a single networking symbol. The source contains no networking
+calls, `URLSession` included.
+
+To be straight with you: `Foundation` is linked, and Foundation *contains*
+`URLSession`. Saying "no framework that provides networking is linked" would
+therefore be technically false. What is true is that the capability is never
+called, and the second command shows it.
 
 There is no analytics, no crash reporting, no advertising identifier and no
 third-party SDK.
@@ -121,10 +167,35 @@ works with your files by definition. Everything it writes:
 |---|---|---|
 | Files you extract, archives you create | Wherever you chose | When you delete them |
 | Temporary workspace | `$TMPDIR/Stash-Scratch/<pid>/` | When the app quits, and leftovers at every launch |
-| The archives you opened | macOS's Recent Items | Finder → Clear Recent Items |
-| Your interface language | The app's own preferences | When you delete the app |
+| Your interface language | `~/Library/Preferences/com.mfk.Stash.plist` | With the command below |
+| **The last folder you browsed to** | Same file, `NSOSPLastRootDirectory` | Same command |
+| The size of the file-picker window | Same file | Same command |
+| The archives you opened | In memory, only while running | File → Open Recent → Clear Menu |
 
 Nothing else is written.
+
+The last two rows need explaining, because neither is obvious.
+
+**The last folder you browsed to.** macOS runs the file picker and writes the
+folder you last navigated to into the preferences file by itself — not a
+decision Stash made, but a record that ends up on disk and says something about
+your files all the same. That is why it is listed. To delete the whole
+preferences file:
+
+```bash
+defaults delete com.mfk.Stash
+```
+
+Dragging the app to the Trash does not delete that file; macOS never deletes
+any app's preferences. If you want it gone, the command above is what does it.
+
+**The archives you opened.** The app reports every archive you open to macOS's
+recent-documents list, which is what you see under File → Open Recent. As far
+as we measured, that record **never reaches disk**: after opening an archive we
+searched `~/Library` for its filename and found nothing, and Stash does not
+appear in the `sharedfilelist` records either. So the list goes when the app
+quits. **Clear Menu** exists anyway, because keeping a history you can neither
+see nor erase does not belong in an app that says it keeps nothing.
 
 ### About the temporary workspace
 
@@ -162,8 +233,10 @@ macOS asks for permission for your Desktop, Documents, Downloads, attached
 disks and network volumes. Stash uses them only to read the archive you point
 it at and to extract where you choose. Each prompt states its reason.
 
-The Finder context-menu extension runs sandboxed and does no work of its own:
-it only passes the list of files you selected to the main app.
+The Finder context-menu extension runs sandboxed and does not read your files.
+It does two things: it asks for the list of mounted disks, so it knows where to
+offer the menu, and when you pick a command it passes the paths of the files you
+selected to the main app. It never looks inside them.
 
 ## Children
 
@@ -178,4 +251,10 @@ the app, not made quietly.
 
 ## Contact
 
-For questions or objections: *(contact address to be added)*
+For questions, objections or bug reports, use the issue tracker on GitHub:
+
+<https://github.com/bisrunic0de/stash/issues>
+
+The full source is at the same address. You do not have to take any of the
+claims above on trust — you can run the commands, read the code, and build the
+app yourself.

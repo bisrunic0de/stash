@@ -173,6 +173,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          action: #selector(newArchive(_:)), keyEquivalent: "n")
         fileMenu.addItem(withTitle: String(localized: "Arşiv Aç…"),
                          action: #selector(openDocument(_:)), keyEquivalent: "o")
+
+        // Every archive opened is recorded in macOS's recent-documents list, which
+        // is what makes the Dock menu and this submenu work. Keeping a history the
+        // user can neither see nor erase is indefensible in an app whose privacy
+        // policy promises it remembers nothing — so the menu that shows and clears
+        // it has to exist. AppKit fills a submenu carrying this identifier itself.
+        let recentItem = NSMenuItem(title: String(localized: "Son Kullanılanlar"),
+                                    action: nil, keyEquivalent: "")
+        let recentMenu = NSMenu(title: String(localized: "Son Kullanılanlar"))
+        recentMenu.identifier = NSUserInterfaceItemIdentifier("NSRecentDocumentsMenu")
+        recentMenu.addItem(.separator())
+        recentMenu.addItem(withTitle: String(localized: "Menüyü Temizle"),
+                           action: #selector(NSDocumentController.clearRecentDocuments(_:)),
+                           keyEquivalent: "")
+        recentItem.submenu = recentMenu
+        fileMenu.addItem(recentItem)
+
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: String(localized: "Pencereyi Kapat"),
                          action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
