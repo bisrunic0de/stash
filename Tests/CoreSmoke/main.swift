@@ -360,5 +360,30 @@ check("ölü oturumun klasörü silindi", !fm.fileExists(atPath: stale.path))
 ArchiveScratch.clearSession()
 check("clearSession kendi klasörünü siliyor", !fm.fileExists(atPath: mine.path))
 
+print("\n[21] Finder komutu URL olarak gidip geri dönüyor")
+// Eklenti ile uygulama arasındaki tek bağ bu kodlama; bozulursa sağ tık
+// menüsünün tamamı sessizce çalışmaz olur.
+for action in [StashCommand.Action.compress, .compressEncrypted, .extractHere, .open] {
+    let original = StashCommand(action: action, paths: [
+        "/tmp/sıradan.zip",
+        "/tmp/boşluklu ad.zip",
+        "/tmp/soru?işareti&ve=eşittir.zip",
+        "/tmp/çok/derin/yol/arşiv.tar.gz",
+    ])
+    guard let url = original.url else {
+        check("\(action.rawValue): URL üretildi", false); continue
+    }
+    guard let decoded = StashCommand(url: url) else {
+        check("\(action.rawValue): URL çözüldü", false); continue
+    }
+    check("\(action.rawValue): gidiş-dönüş bozulmadı", decoded == original)
+}
+check("şema doğru", StashCommand(action: .open, paths: ["/a"]).url?.scheme == "stash")
+check("eylem host'ta", StashCommand(action: .extractHere, paths: ["/a"]).url?.host == "extractHere")
+check("yabancı şema reddedildi",
+      StashCommand(url: URL(string: "http://compress?path=/a")!) == nil)
+check("bilinmeyen eylem reddedildi",
+      StashCommand(url: URL(string: "stash://formatla?path=/a")!) == nil)
+
 print("\n\(checks - failures)/\(checks) test geçti")
 exit(failures == 0 ? 0 : 1)

@@ -13,19 +13,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // run's before doing anything else.
         ArchiveScratch.clear()
 
-        // The Finder extension talks to us two ways: a distributed notification
-        // when we are already running, and launch arguments when we are not.
-        DistributedNotificationCenter.default().addObserver(
-            self,
-            selector: #selector(handleRemoteCommand(_:)),
-            name: StashCommand.notificationName,
-            object: nil
-        )
-
-        if let command = StashCommand(arguments: CommandLine.arguments) {
-            launchHandledFiles = true
-            perform(command)
-        }
     }
 
     /// AppKit asks for an untitled document only when the launch carried no files,
@@ -42,17 +29,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    /// Double-clicking an archive, or "Open With → Stash".
+    /// Double-clicking an archive, "Open With → Stash", or a `stash://` command
+    /// from the Finder extension — LaunchServices delivers all three here.
     ///
-    /// A mixed selection gets both treatments, each on the files it belongs to.
-    /// The loop this replaces opened the archives *and* then fed everything —
+    /// A mixed file selection gets both treatments, each on the files it belongs
+    /// to. The loop this replaces opened the archives *and* then fed everything —
     /// archives included — into a new compression, so one double-click started two
     /// unrelated jobs.
     func application(_ application: NSApplication, open urls: [URL]) {
         launchHandledFiles = true
 
-        let archives = urls.filter(ArchiveDetection.isArchive)
-        let others = urls.filter { !ArchiveDetection.isArchive($0) }
+        let commands = urls.compactMap(StashCommand.init(url:))
+        for command in commands { perform(command) }
+
+        let files = urls.filter { $0.isFileURL }
+        guard !files.isEmpty else { return }
+
+        let archives = files.filter(ArchiveDetection.isArchive)
+        let others = files.filter { !ArchiveDetection.isArchive($0) }
 
         archives.forEach { WindowManager.shared.openArchive(at: $0) }
         if !others.isEmpty {
@@ -76,11 +70,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - Commands
-
-    @objc private func handleRemoteCommand(_ notification: Notification) {
-        guard let command = StashCommand(userInfo: notification.userInfo) else { return }
-        Task { @MainActor in perform(command) }
-    }
 
     @MainActor
     private func perform(_ command: StashCommand) {

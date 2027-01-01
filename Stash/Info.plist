@@ -40,6 +40,21 @@
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Ağ sürücülerindeki arşivleri açmak ve dosyaları oraya çıkarmak için.</string>
 
+	<!-- The Finder extension's only way to reach us. A sandboxed process cannot
+	     post a distributed notification, so the command arrives as a URL that
+	     LaunchServices routes to application(_:open:) — running or not. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.mfk.Stash.command</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>stash</string>
+			</array>
+		</dict>
+	</array>
+
 	<!-- Declared explicitly rather than left for macOS to infer from the .lproj
 	     folders, so Stash reliably appears in System Settings › General ›
 	     Language & Region › Applications, where a user can pin one app to one

@@ -3,8 +3,16 @@ import Foundation
 /// A request from the Finder extension to the main app.
 ///
 /// The two processes are separate and the extension is sandboxed, so the command
-/// travels as a distributed notification (when the app is already running) and as
-/// launch arguments (when it is not). Both paths carry the same payload.
+/// travels as a URL that LaunchServices delivers — `stash://compress?path=…`.
+///
+/// It used to travel two ways: a distributed notification when the app was
+/// already running, and launch arguments when it was not. The first half did not
+/// work. App Sandbox blocks a sandboxed process from posting distributed
+/// notifications outright ("attempt to post distributed notification … thwarted
+/// by sandboxing"), and a Finder extension has no choice about being sandboxed —
+/// so every right-click command was silently dropped whenever Stash happened to
+/// be open. A URL covers both cases with one mechanism: LaunchServices hands it
+/// to the running app, or launches the app and then hands it over.
 struct StashCommand: Codable, Equatable {
     enum Action: String, Codable {
         /// Open the compression sheet for the selected files.
@@ -22,46 +30,40 @@ struct StashCommand: Codable, Equatable {
 
     var urls: [URL] { paths.map { URL(fileURLWithPath: $0) } }
 
-    /// Notification name both sides agree on.
-    static let notificationName = Notification.Name("com.mfk.Stash.command")
-
-    // MARK: - Transport
-
-    var userInfo: [String: Any] {
-        ["action": action.rawValue, "paths": paths]
-    }
+    /// The scheme declared in Info.plist and used by the extension.
+    static let urlScheme = "stash"
 
     init(action: Action, paths: [String]) {
         self.action = action
         self.paths = paths
     }
 
-    init?(userInfo: [AnyHashable: Any]?) {
-        guard let raw = userInfo?["action"] as? String,
-              let action = Action(rawValue: raw),
-              let paths = userInfo?["paths"] as? [String] else { return nil }
-        self.init(action: action, paths: paths)
+    // MARK: - Transport
+
+    /// `stash://<action>?path=…&path=…`
+    ///
+    /// One query item per path rather than a joined string: percent-encoding then
+    /// handles every separator a file name is allowed to contain, and Turkish
+    /// names with spaces or slashes need no special case.
+    var url: URL? {
+        var components = URLComponents()
+        components.scheme = Self.urlScheme
+        components.host = action.rawValue
+        components.queryItems = paths.map { URLQueryItem(name: "path", value: $0) }
+        return components.url
     }
 
-    /// Parses `--stash-action <action> --stash-paths <p1> <p2> …` from a launch.
-    init?(arguments: [String]) {
-        guard let actionIndex = arguments.firstIndex(of: "--stash-action"),
-              arguments.index(after: actionIndex) < arguments.endIndex,
-              let action = Action(rawValue: arguments[arguments.index(after: actionIndex)])
+    init?(url: URL) {
+        guard url.scheme?.lowercased() == Self.urlScheme,
+              let host = url.host,
+              let action = Action(rawValue: host),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
 
-        var paths: [String] = []
-        if let pathsIndex = arguments.firstIndex(of: "--stash-paths") {
-            for argument in arguments[arguments.index(after: pathsIndex)...] {
-                if argument.hasPrefix("--") { break }
-                paths.append(argument)
-            }
-        }
+        let paths = (components.queryItems ?? [])
+            .filter { $0.name == "path" }
+            .compactMap(\.value)
         self.init(action: action, paths: paths)
-    }
-
-    var launchArguments: [String] {
-        ["--stash-action", action.rawValue, "--stash-paths"] + paths
     }
 }
 

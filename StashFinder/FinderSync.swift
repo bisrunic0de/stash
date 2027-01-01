@@ -8,8 +8,6 @@ import FinderSync
 /// sense for the selection and hands them to the main app.
 final class FinderSync: FIFinderSync {
 
-    private let mainAppBundleID = "com.mfk.Stash"
-
     override init() {
         super.init()
         // Finder only offers the menu inside directories we claim. Claiming the
@@ -74,34 +72,18 @@ final class FinderSync: FIFinderSync {
     @objc private func compressEncrypted(_ sender: AnyObject?) { send(.compressEncrypted) }
 
     /// Delivers the command to the main app, launching it when necessary.
+    ///
+    /// One path for both cases. The extension is sandboxed — Finder extensions
+    /// have no choice — and a sandboxed process cannot post a distributed
+    /// notification at all, which is how this used to talk to a running Stash.
+    /// LaunchServices has no such restriction: it hands the URL to the running
+    /// app, or starts the app and then hands it over.
     private func send(_ action: StashCommand.Action) {
         let selection = FIFinderSyncController.default().selectedItemURLs() ?? []
         guard !selection.isEmpty else { return }
 
         let command = StashCommand(action: action, paths: selection.map(\.path))
-
-        if let running = NSRunningApplication
-            .runningApplications(withBundleIdentifier: mainAppBundleID)
-            .first {
-            // Already up: a notification reaches it without disturbing its windows.
-            DistributedNotificationCenter.default().postNotificationName(
-                StashCommand.notificationName,
-                object: nil,
-                userInfo: command.userInfo,
-                deliverImmediately: true
-            )
-            running.activate()
-            return
-        }
-
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: mainAppBundleID) else {
-            return
-        }
-        // Not running: the same payload rides in on the launch arguments, which
-        // avoids the race where a notification is posted before anyone listens.
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = command.launchArguments
-        configuration.activates = true
-        NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
+        guard let url = command.url else { return }
+        NSWorkspace.shared.open(url)
     }
 }

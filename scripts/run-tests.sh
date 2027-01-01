@@ -32,7 +32,8 @@ xcrun swiftc -Onone \
   -I "$VENDOR/include" -L "$VENDOR/lib" \
   -Xlinker -larchive -Xlinker -lz -Xlinker -lbz2 -Xlinker -liconv -Xlinker -lxml2 \
   -Xlinker -llzma -Xlinker -lzstd -Xlinker -llz4 \
-  "$ROOT"/Stash/Core/*.swift "$ROOT/Tests/CoreSmoke/main.swift" \
+  "$ROOT"/Stash/Core/*.swift "$ROOT/Stash/Model/StashCommand.swift" \
+  "$ROOT/Tests/CoreSmoke/main.swift" \
   -o "$WORK/smoke"
 
 echo "==> çalıştırılıyor (Homebrew PATH dışında)"
