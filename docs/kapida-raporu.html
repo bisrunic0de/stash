@@ -1,0 +1,545 @@
+<title>Stash Kapıda</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<style>
+  /* Serinin beşincisi. Denetimin mavisi, onarımın yeşili, ürünleşmenin moru,
+     sağlamlaştırmanın bronzu — ve şimdi eşikte bekleyen gece lacivert. */
+  :root {
+    --ground:   #EDEEF2;
+    --surface:  #FFFFFF;
+    --ink:      #13161F;
+    --muted:    #5A6072;
+    --line:     #D4D7E0;
+    --line-soft:#E5E7EE;
+    --accent:   #27386E;
+    --accent-w: #E6E9F4;
+    --done:     #1F6B46;
+    --done-w:   #E3F1E9;
+    --wait:     #8A5A0B;
+    --wait-w:   #FAEFDB;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:   #0D0F16;
+      --surface:  #161A24;
+      --ink:      #E6E9F2;
+      --muted:    #949BAE;
+      --line:     #272D3C;
+      --line-soft:#1C212C;
+      --accent:   #93A8E8;
+      --accent-w: #161E33;
+      --done:     #5ED19B;
+      --done-w:   #102419;
+      --wait:     #E0AC52;
+      --wait-w:   #29200E;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:   #0D0F16;
+    --surface:  #161A24;
+    --ink:      #E6E9F2;
+    --muted:    #949BAE;
+    --line:     #272D3C;
+    --line-soft:#1C212C;
+    --accent:   #93A8E8;
+    --accent-w: #161E33;
+    --done:     #5ED19B;
+    --done-w:   #102419;
+    --wait:     #E0AC52;
+    --wait-w:   #29200E;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.62;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; padding: 0 24px 96px; }
+
+  .masthead { padding: 64px 0 28px; border-bottom: 2px solid var(--ink); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(44px, 8vw, 76px);
+    line-height: 0.94;
+    letter-spacing: -0.03em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .kicker {
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--muted);
+    margin: 16px 0 0;
+    max-width: 60ch;
+    text-wrap: balance;
+  }
+
+  .verdict { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .tag.good { color: var(--done); background: var(--done-w); border-color: transparent; }
+  .tag.wait { color: var(--wait); background: var(--wait-w); border-color: transparent; }
+
+  .counters {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .counter { background: var(--surface); padding: 18px 16px; }
+  .counter .n {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 30px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1.1;
+  }
+  .counter .was {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    display: block;
+    margin-top: 4px;
+  }
+  .counter .l {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-top: 6px;
+  }
+  @media (max-width: 620px) { .counters { grid-template-columns: repeat(2, 1fr); } }
+
+  section { margin-top: 64px; }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 6px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(26px, 4vw, 34px);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin: 0 0 14px;
+    text-wrap: balance;
+  }
+
+  p { margin: 0 0 16px; max-width: 68ch; }
+  p:last-child { margin-bottom: 0; }
+  .lede { font-size: 19px; }
+  strong { font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.84em;
+    background: var(--accent-w);
+    color: var(--ink);
+    padding: 1px 5px;
+    border-radius: 2px;
+    word-break: break-word;
+  }
+
+  .ledger { border-top: 1px solid var(--ink); margin-top: 28px; }
+
+  .row {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    gap: 24px;
+    padding: 26px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .row .gutter { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 4px; }
+  .rank {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 26px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    display: block;
+    line-height: 1;
+  }
+  .state {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    font-weight: 600;
+    color: var(--done);
+    background: var(--done-w);
+  }
+  .state.wait { color: var(--wait); background: var(--wait-w); }
+  .row h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+  .row p { font-size: 16.5px; }
+  .meta {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.7;
+    word-break: break-word;
+  }
+  .meta b {
+    color: var(--ink);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+  @media (max-width: 620px) {
+    .row { grid-template-columns: 1fr; gap: 10px; }
+    .row .gutter { display: flex; align-items: center; gap: 12px; padding-top: 0; }
+    .state { margin-top: 0; }
+  }
+
+  .proof {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    padding: 14px 16px;
+    margin: 14px 0 0;
+    overflow-x: auto;
+  }
+  .proof pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    margin: 0;
+    color: var(--ink);
+    white-space: pre;
+  }
+  .proof .cmt { color: var(--muted); }
+  .proof .ok { color: var(--done); font-weight: 600; }
+  .proof .bad { color: #A3301C; font-weight: 600; }
+
+  table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 24px;
+    font-size: 16px;
+  }
+  table.grid th, table.grid td {
+    text-align: left;
+    vertical-align: top;
+    padding: 12px 14px 12px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  table.grid th {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--ink);
+  }
+  table.grid td:last-child {
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: nowrap;
+    text-align: right;
+  }
+  .yes { color: var(--done); font-weight: 600; }
+  .no  { color: var(--wait); font-weight: 600; }
+
+  .blocker {
+    margin-top: 28px;
+    border: 1px solid var(--wait);
+    background: var(--wait-w);
+    padding: 24px 26px;
+  }
+  .blocker h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+  .blocker p { max-width: 64ch; }
+
+  .steps {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+  .step { background: var(--surface); padding: 28px 26px; }
+  .step.done { background: var(--done-w); }
+  .step-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+  .step-n {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .step h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 23px;
+    letter-spacing: -0.015em;
+    margin: 0;
+    flex: 1 1 240px;
+  }
+  .step .when { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .step ul { margin: 0; padding-left: 20px; }
+  .step li { margin-bottom: 7px; font-size: 16.5px; }
+  .step li::marker { color: var(--accent); }
+  .gate {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .gate b { color: var(--ink); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .colophon {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 2px solid var(--ink);
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .colophon p { max-width: 72ch; }
+
+  a { color: var(--accent); }
+  a:focus-visible, :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <p class="eyebrow">Adım 3 · 1 Ocak 2027 · serinin beşincisi</p>
+    <h1>Stash Kapıda</h1>
+    <p class="kicker">Dağıtım için yapılabilecek her şey yapıldı. Geriye tek bir engel kaldı ve o kodla ilgili değil: 99 dolarlık bir üyelik.</p>
+    <div class="verdict">
+      <span class="tag good">CI yeşil</span>
+      <span class="tag good">92 + 20 test</span>
+      <span class="tag good">Finder entegrasyonu onarıldı</span>
+      <span class="tag wait">İmza üyelik bekliyor</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="counters">
+      <div class="counter"><span class="n">92</span><span class="was">← 84</span><span class="l">çekirdek testi</span></div>
+      <div class="counter"><span class="n">5</span><span class="was">← 0</span><span class="l">CI koşusu</span></div>
+      <div class="counter"><span class="n">0</span><span class="was">doğrulandı</span><span class="l">ağ çağrısı</span></div>
+      <div class="counter"><span class="n">1</span><span class="was">99 $</span><span class="l">kalan engel</span></div>
+    </div>
+    <p class="meta"><b>Serideki yeri</b> — denetim, onarım, ürünleşme, sağlamlaştırma, ve şimdi dağıtıma hazırlık. Önceki dördü olduğu gibi duruyor; bu rapor onları düzeltmiyor, üzerlerine yazıyor.</p>
+  </section>
+
+  <section>
+    <h2>Bu turun bulgusu</h2>
+    <p class="section-title">Finder entegrasyonu ilk günden beri yarı ölüymüş</p>
+    <p class="lede">Eklenti, Stash çalışırken komutu dağıtılmış bildirimle gönderiyordu. App Sandbox bunu engelliyor — kırpmıyor, engelliyor. Finder eklentilerinin sandbox'lı olmama seçeneği yok. Yani <strong>Stash açıkken sağ tık menüsündeki her komut sessizce düşüyordu.</strong></p>
+    <p>Bunu kontrollü bir deneyle ölçtüm: aynı bildirimi iki göndericiden attım, biri sandbox'lı biri değil.</p>
+    <div class="proof"><pre>sandbox'sız → ALINDI: [action: compress, paths: [/tmp/a.txt, /tmp/b.txt]]
+sandbox'lı  → <span class="bad">*** attempt to post distributed notification
+                  thwarted by sandboxing</span>   (hiçbir şey ulaşmıyor)</pre></div>
+    <p>Rahatsız edici kısım şu: bu tasarımı <em>ilk denetim raporunda</em> "zarif ve doğru bir çözüm" diye övmüştüm. Kodu okuyarak övmüştüm. Okumak, çalıştırmanın yerine geçmiyor — bu serinin her turunda aynı ders çıkıyor.</p>
+
+    <h3 style="font-family:var(--display);font-weight:600;font-size:21px;margin:28px 0 10px">Yerine tek mekanizma</h3>
+    <p>İki yol yerine bir tane: <code>stash://&lt;eylem&gt;?path=…&amp;path=…</code>. LaunchServices bu URL'yi çalışan uygulamaya veriyor, ya da uygulamayı başlatıp sonra veriyor. Sandbox'ın engeli burada yok.</p>
+    <p>Üç durumun üçünü de gerçek uygulamayla ölçtüm. <code>extractHere</code> komutunu seçtim çünkü diskte iz bırakıyor — ekranı görmem gerekmedi:</p>
+    <div class="proof"><pre>çalışırken, kabuktan            → <span class="ok">klasör oluştu, içerik doğru</span>
+çalışırken, sandbox'lı süreçten → <span class="ok">NSWorkspace.open true, klasör oluştu</span>
+kapalıyken, sandbox'lı süreçten → <span class="ok">uygulama başladı, klasör oluştu</span></pre></div>
+    <p>Bir önceki denememde aynı testi ad-hoc imzalı sahte bir alıcıyla yapmış, <code>false</code> almış ve bunu sandbox'a yormuştum. Yanlıştı: sorun Gatekeeper'ın <code>/tmp</code> içindeki imzasız alıcıyı reddetmesiydi. Şüphelendiğimi söylemiştim, gerçek uygulamayla doğrulandı.</p>
+    <p>Çalışmayan bir yolu kaldırmak, yeni bir yol eklemekten daha çok kod sildi: <code>notificationName</code>, <code>userInfo</code>, <code>launchArguments</code> ve iki init gitti.</p>
+    <p class="meta"><b>Kilit</b> Test [21]: dört eylemin URL gidiş-dönüşü, boşluklu ve soru işaretli adlar dahil. Bu kodlama eklenti ile uygulama arasındaki tek bağ; bozulursa menünün tamamı sessizce ölür.</p>
+  </section>
+
+  <section>
+    <h2>Yapılanlar</h2>
+    <p class="section-title">Hesap gerektirmeyen her şey</p>
+
+    <div class="ledger">
+
+      <div class="row">
+        <div class="gutter"><span class="rank">01</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Sürekli entegrasyon</h3>
+          <p>Her push'ta temiz bir macOS makinesinde: kitaplıklar kaynaktan derleniyor, dağıtım hedefleri doğrulanıyor, uygulama derleniyor, iki test paketi ve çeviri denetimi koşuyor, eşzamanlılık uyarı sayısı sıfırda tutuluyor.</p>
+          <p>İlk koşu düştü ve sebebi öğreticiydi: kapıyı temel çizgiyi bilmeden koymuştum. Çalıştırıcıdaki Swift 6.1.2, buradaki derleyicinin göstermediği sekiz uyarı üretti. Sekizi de gerçekti — <code>NSItemProvider</code>'ın Sendable olmayan sonucu — ve düzeltildi. Kapı şimdi ölçülmüş bir sayının üstünde duruyor.</p>
+          <p>Kod artık iki yerde: bu Mac'te ve uzak depoda. Önceden tek kopyaydı, üstelik bulut eşitlemesine bağlıydı.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">02</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>DMG paketleme</h3>
+          <p>İmzasız da çalışıyor, böylece yerleşim Apple hesabı olmadan sınanabildi: 1,4 MB'lık paket üretildi, bağlandı, <code>Applications</code> kısayolu ve iki dil yerinde. İmza kimliği verilirse içten dışa imzalıyor — önce eklenti, sonra uygulama; tersi, uygulamanın mührünü altından değişen bir pakete basmak olurdu.</p>
+          <p>İmzadan sonra <code>get-task-allow</code> denetimi var: Xcode'un yerel imzalara eklediği hata ayıklama yetkisi, notarization'ın reddettiği şey. Yeniden imzalama onu zaten düşürüyor, ama güvenmek yerine ölçüyoruz.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">03</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Yetki denetimi</h3>
+          <p>Dört bulgu, dördü de kapandı. Uygulamada sandbox'sızken hiçbir şey yapmayan bir yetki duruyordu — kaldırıldı; okuyana sandbox'lıymış izlenimi vermekten başka işe yaramıyordu. Masaüstü, Belgeler, İndirilenler, takılı disk ve ağ sürücüsü için izin metinleri eklendi: izin kutusu eskiden çıkıyor ama <em>neden</em> sorulduğu yazmıyordu.</p>
+          <p>İyi haber de çıktı: hardened runtime açık ve <strong>hiçbir istisnaya ihtiyaç yok</strong>. JIT yok, imzasız bellek yok, dışarıdan kitaplık yüklenmiyor. İmzalama adımı bu yüzden temiz geçecek.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">04</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>README ürün sayfası oldu</h3>
+          <p>Depoya gelen biri ürünü okumalı, benim yapılacaklar listemi değil. Orada duran şey bir geliştirici not defteriydi — işaretli kutular, "App Store'a göndermek isterseniz" adımları — ve üstelik eskimişti: hâlâ 45 testten ve bekleyen İngilizce yerelleştirmeden bahsediyordu.</p>
+          <p>App Store adımları daha kötüydü: dağıtım kararı doğrudan indirme olarak verildiği için artık aktif olarak yanlış yönlendiriyorlardı. Yol haritası zaten bu raporlarda, gerekçeleriyle.</p>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="gutter"><span class="rank">05</span><span class="state">Bitti</span></div>
+        <div>
+          <h3>Mağaza malzemeleri</h3>
+          <p>Gizlilik politikası boilerplate olarak yazılmadı. "Hiçbir veri toplamıyoruz" ancak kanıtlanırsa bir şey ifade eder, o yüzden önce kod denetlendi: kaynakta tek bir ağ çağrısı yok, ikili hiçbir ağ çerçevesine bağlanmıyor. Politika okuyucuya bunu kendi doğrulayacağı komutu veriyor.</p>
+          <p>Ve veri toplamamak hiçbir şey yazmamak değil. Yazılan dört şey tabloya döküldü, üçü özellikle açık: adları gizlenmiş bir arşiv açıldığında içeriğin diske <em>şifresi çözülmüş</em> halde indiği, parolanın yalnızca bellekte olduğu için unutulursa yardım edilemeyeceği, ve şifreli ZIP'te dosya adlarının görünür kaldığı.</p>
+          <p>Tanıtım metinleri iki dilde, ve aynı sayfada "yapamadıkları" bölümü var: RAR üretememe, şifreli 7z yazamama, parçalı arşiv yokluğu. Kullanıcı bunları indirdikten sonra öğrenirse güven kaybı olur, baştan bilirse tercih olur.</p>
+          <p class="meta"><b>Yer</b> docs/gizlilik.md · docs/tanitim.md · docs/ekran-goruntuleri.md</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <h2>Kalan</h2>
+    <p class="section-title">Biri sende, biri Apple'da</p>
+
+    <table class="grid">
+      <tr><th>iş</th><th></th></tr>
+      <tr><td>Sürekli entegrasyon</td><td class="yes">bitti</td></tr>
+      <tr><td>DMG paketleme ve imza hattı</td><td class="yes">bitti</td></tr>
+      <tr><td>Yetki / hardened runtime denetimi</td><td class="yes">bitti</td></tr>
+      <tr><td>Finder entegrasyonu</td><td class="yes">onarıldı</td></tr>
+      <tr><td>Gizlilik politikası, tanıtım metinleri</td><td class="yes">bitti</td></tr>
+      <tr><td>Ekran görüntüleri</td><td class="no">sende</td></tr>
+      <tr><td>Güncelleme kanalı (Sparkle)</td><td class="no">sürüm çıkınca</td></tr>
+      <tr><td><code>codesign</code> · <code>notarytool</code> · <code>stapler</code></td><td class="no">üyelik</td></tr>
+    </table>
+
+    <div class="blocker">
+      <h3>Tek gerçek engel: 99 $/yıl</h3>
+      <p>Notarization, Apple Developer Program üyeliği olmadan mümkün değil. Ücretsiz Apple ID ile gelen "Personal Team" yalnızca kendi makinende çalıştırmaya yarar: Developer ID sertifikası vermez, <code>notarytool</code> kabul etmez. İstisnası yok.</p>
+      <p>Üye olunmazsa kullanıcı deneyimi şu: indirilen uygulamayı Gatekeeper engeller. Eskiden sağ tık → Aç ile geçilirdi; macOS 15'ten beri o kestirme kaldırıldı ve kullanıcının Sistem Ayarları → Gizlilik ve Güvenlik'e gidip "Yine de Aç" demesi gerekiyor. Meraklı bir kullanıcı yapar, normal bir kullanıcı vazgeçer.</p>
+      <p>Üyelik alındığı gün geriye kalan iş üç komut: imzala, notarize et, zımbala. Hattın tamamı yazılı ve imzasız haliyle sınanmış durumda.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Yol haritası</h2>
+    <p class="section-title">Üç adımın ikisi kapalı, üçüncüsü eşikte</p>
+
+    <div class="steps">
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 1</span>
+          <h3>Hiçbir işlem sessizce yanlış sonuç vermesin</h3>
+          <span class="when">tamamlandı</span>
+        </div>
+        <div class="gate"><b>Kapı — geçildi</b><br>Beş kritik bulgunun beşi kapandı.</div>
+      </div>
+
+      <div class="step done">
+        <div class="step-head">
+          <span class="step-n">ADIM 2</span>
+          <h3>Türkçe/İngilizce, geri bildirim veren, tamamlanmış bir uygulama</h3>
+          <span class="when">tamamlandı</span>
+        </div>
+        <div class="gate"><b>Kapı — geçildi</b><br>Yapı ölçüldü, görsel doğrulamayı kullanıcı yaptı, ardından tam bir denetim 19 bulgu daha kapattı.</div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-n">ADIM 3</span>
+          <h3>İmzalı, notarize, güncellenebilir dağıtım</h3>
+          <span class="when">hesapsız yarısı bitti</span>
+        </div>
+        <ul>
+          <li>Ekran görüntüleri — altı kare, liste hazır.</li>
+          <li>Apple Developer üyeliği.</li>
+          <li>Developer ID ile imza, notarization, zımbalama.</li>
+          <li>Yayın: DMG, indirme sayfası, Sparkle güncelleme kanalı.</li>
+        </ul>
+        <div class="gate"><b>Kapı</b><br>Temiz bir Mac'te indirilen DMG uyarısız açılıyor · Finder eklentisi kurulumdan sonra kendiliğinden görünüyor.</div>
+      </div>
+    </div>
+
+    <p style="margin-top:28px">Bundan sonrasına bilinçli bırakılan tek şey gerçek <code>.7z</code> şifreleme: 7-Zip ikilisini gömmek gerekiyor ve imza hattı kurulmadan başlanırsa imzalama işi iki kez yapılır.</p>
+  </section>
+
+  <div class="colophon">
+    <p><strong>Doğrulama yöntemi.</strong> Sandbox'ın bildirimi engellediği, iki gönderici ve çalışan bir kontrolle ölçüldü. URL çözümü üç durumda da gerçek uygulamayla denendi; gözlem, ekran değil diskteki sonuç. Gizlilik iddiaları kaynak taraması ve bağlanan kütüphane listesiyle doğrulandı. Tanıtım metnindeki her sayı — macOS 14.0, altı yazılabilir biçim, iki dil, sıfır ağ çağrısı — koda karşı denetlendi. Test paketi 84'ten 92 kontrole çıktı; yeni olanlar Finder komutunun URL kodlamasını kilitliyor. CI beş kez koştu, ilki hariç hepsi yeşil, ve o ilki gerçek bir hata buldu.</p>
+  </div>
+
+</div>
